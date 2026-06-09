@@ -141,6 +141,9 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # CORS Configuration
 CORS_ALLOW_ALL_ORIGINS = True  # Permet à Flutter de communiquer avec l'API en développement
 
+# Custom User Model
+AUTH_USER_MODEL = 'attendance.Utilisateur'
+
 # Django REST Framework & SimpleJWT Configuration
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
