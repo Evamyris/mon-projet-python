@@ -1,0 +1,27 @@
+# Python virtual environment
+backend/venv/
+backend/.venv/
+ENV/
+env/
+
+# Django local settings / env files
+backend/.env
+backend/db.sqlite3
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE files
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+
+# OS generated files
+.DS_Store
+Thumbs.db
