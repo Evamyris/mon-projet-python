@@ -24,24 +24,24 @@ Ce document retrace les étapes de conception, de développement et de déploiem
 ---
 
 ### Phase 1 : Initialisation de l'Environnement de Développement
-- [ ] **Initialisation du Backend Python** :
-    *   [ ] Création de l'environnement virtuel Python (`venv` ou `poetry`).
-    *   [ ] Choix et installation du framework (ex: FastAPI ou Django).
-    *   [ ] Configuration de la base de données (PostgreSQL/PostGIS pour le Geofencing).
-    *   [ ] Configuration de Git pour le suivi de version du backend.
-- [ ] **Initialisation du Frontend Flutter** :
-    *   [ ] Création du projet Flutter sous Android Studio.
-    *   [ ] Configuration des dépendances de base (HTTP/Dio pour les requêtes API, State Management comme Bloc/Provider/Riverpod, Geolocation, QR Code Scanner).
+- [x] **Initialisation du Backend Python** :
+    *   [x] Création de l'environnement virtuel Python (`venv` ou `poetry`).
+    *   [x] Choix et installation du framework (ex: FastAPI ou Django).
+    *   [x] Configuration de la base de données (PostgreSQL/PostGIS pour le Geofencing).
+    *   [x] Configuration de Git pour le suivi de version du backend.
+- [/] **Initialisation du Frontend Flutter** :
+    *   [x] Création du projet Flutter sous Android Studio.
+    *   [x] Configuration des dépendances de base (HTTP/Dio pour les requêtes API, State Management comme Bloc/Provider/Riverpod, Geolocation, QR Code Scanner).
     *   [ ] Configuration de l'émulateur Android et test de build initial.
 
 ---
 
 ### Phase 2 : Module 1 - Authentification & Sécurité Avancée
-- [ ] **Base de données & Modèles Utilisateurs** :
-    *   [ ] Création de la table/modèle `Utilisateur` avec rôles (`Administrateur`, `Enseignant`, `Etudiant`).
-- [ ] **Développement du Backend (API Auth)** :
-    *   [ ] API d'inscription/connexion sécurisée (JWT - JSON Web Tokens).
-    *   [ ] Gestion des permissions et filtrage par rôle sur les endpoints.
+- [x] **Base de données & Modèles Utilisateurs** :
+    *   [x] Création de la table/modèle `Utilisateur` avec rôles (`Administrateur`, `Enseignant`, `Etudiant`).
+- [/] **Développement du Backend (API Auth)** :
+    *   [x] API d'inscription/connexion sécurisée (JWT - JSON Web Tokens).
+    *   [x] Gestion des permissions et filtrage par rôle sur les endpoints.
 - [ ] **Interface Frontend (Flutter)** :
     *   [ ] Écran de connexion (Login) ergonomique et moderne.
     *   [ ] Persistance de la session utilisateur (Stockage sécurisé du token JWT).
