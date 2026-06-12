@@ -1,0 +1,307 @@
+{% extends 'base.html' %}
+
+{% block title %}Espace Enseignant - IUC Présence{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <h1 style="font-size: 1.85rem;">Bonjour, {{ user.prenom }} {{ user.nom }}</h1>
+    <p style="color: var(--text-secondary);">Espace Enseignant &bull; Code: {{ enseignant.code }} &bull; Grade: {{ enseignant.grade }} &bull; Spécialité: {{ enseignant.specialite }}</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; margin-bottom: 3rem;">
+    
+    <!-- Action Card: Manage Class Session -->
+    <div class="card" style="border-color: rgba(59, 130, 246, 0.2); display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem;">
+                <div style="width: 40px; height: 40px; border-radius: var(--border-radius-sm); background-color: var(--primary-light); display: flex; align-items: center; justify-content: center;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap: round; stroke-linejoin: round;">
+                        <circle cx="12" cy="12" r="10"/>
+                        <polyline points="12 6 12 12 16 14"/>
+                    </svg>
+                </div>
+                <h3 style="margin-bottom: 0;">Session de cours active</h3>
+            </div>
+            
+            {% if active_seance %}
+                <!-- Active session info -->
+                <div style="margin-bottom: 1.5rem;">
+                    <p style="font-size: 0.95rem; margin-bottom: 0.5rem;">
+                        Cours : <strong style="color: var(--text-primary);">{{ active_seance.id_cours.nom }}</strong>
+                    </p>
+                    <p style="font-size: 0.95rem; margin-bottom: 0.5rem;">
+                        Salle : <strong style="color: var(--text-primary);">{{ active_seance.id_salle.nom }}</strong>
+                    </p>
+                    <p style="font-size: 0.95rem; margin-bottom: 0.5rem;">
+                        Débutée à : <strong style="color: var(--text-primary);">{{ active_seance.heure_debut_reelle }}</strong>
+                    </p>
+                    <span class="badge badge-success">En cours</span>
+                </div>
+            {% else %}
+                <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 2rem;">
+                    Aucune séance de cours n'est démarrée actuellement. Sélectionnez un cours et une salle pour générer le QR code et ouvrir le pointage étudiant.
+                </p>
+            {% endif %}
+        </div>
+
+        {% if active_seance %}
+            <form action="{% url 'cloturer_seance' active_seance.id %}" method="post" style="width: 100%;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary btn-block" style="border-color: var(--danger); color: var(--danger);">
+                    Terminer & Clôturer le cours
+                </button>
+            </form>
+        {% else %}
+            <a href="{% url 'demarrer_seance' %}" class="btn btn-primary btn-block" id="btn-start-session">
+                Démarrer une séance
+            </a>
+        {% endif %}
+    </div>
+
+    <!-- Active QR Code Card -->
+    <div class="card" style="border-color: rgba(20, 184, 166, 0.2); text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+        {% if active_seance %}
+            <h3 style="margin-bottom: 1rem;">QR Code de Pointage</h3>
+            <div id="qrcode-container" style="background-color: #ffffff; padding: 1.25rem; border-radius: var(--border-radius-sm); display: inline-block; margin-bottom: 1rem; box-shadow: var(--shadow-sm);"></div>
+            <p style="color: var(--text-secondary); font-size: 0.85rem;">Le QR code change automatiquement toutes les 15 secondes pour éviter la fraude.</p>
+        {% else %}
+            <div style="color: var(--text-muted); margin-bottom: 1.5rem;">
+                <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 1rem;">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="9" y1="9" x2="15" y2="15"/>
+                    <line x1="15" y1="9" x2="9" y2="15"/>
+                </svg>
+                <p>Aucun QR code actif</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Fraud Alerts Feed Card -->
+    <div class="card" style="border-color: rgba(239, 68, 68, 0.2); display: flex; flex-direction: column; justify-content: flex-start; height: 100%;">
+        <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; color: var(--danger);">
+            <div style="width: 40px; height: 40px; border-radius: var(--border-radius-sm); background-color: var(--danger-bg); display: flex; align-items: center; justify-content: center;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+            </div>
+            <h3 style="margin-bottom: 0; font-size: 1.15rem;">Alertes de Fraude (Temps Réel)</h3>
+        </div>
+        <div id="alerts-feed" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 190px; overflow-y: auto;">
+            {% if active_seance %}
+                <p style="color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 1.5rem 0;">Attente d'activité réseau...</p>
+            {% else %}
+                <p style="color: var(--text-muted); font-size: 0.85rem; text-align: center; padding: 1.5rem 0;">Aucune séance active.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Vacations Card -->
+    <div class="card" style="border-color: rgba(16, 185, 129, 0.2); display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem;">
+                <div style="width: 40px; height: 40px; border-radius: var(--border-radius-sm); background-color: var(--success-bg); display: flex; align-items: center; justify-content: center;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="1" x2="12" y2="23"/>
+                        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                    </svg>
+                </div>
+                <h3 style="margin-bottom: 0;">Suivi des Vacations</h3>
+            </div>
+            <p style="color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 1.5rem;">
+                Consultez le décompte cumulé de vos heures de cours et téléchargez vos justificatifs de vacations signés.
+            </p>
+        </div>
+        <a href="{% url 'vue_vacations' %}" class="btn btn-secondary btn-block" style="border-color: var(--success); color: var(--success);">
+            Consulter mes vacations
+        </a>
+    </div>
+
+</div>
+
+<!-- Recent Session Stats Section (with Bar Chart) -->
+{% if sessions_recentes %}
+<div class="card" style="margin-bottom: 3rem;">
+    <h3 style="margin-bottom: 1.5rem;">Taux d'Assiduité Moyen des Derniers Cours</h3>
+    <div style="position: relative; width: 100%; height: 250px;">
+        <canvas id="teacherStatsChart"></canvas>
+    </div>
+</div>
+{% endif %}
+
+<!-- Realtime presence check table -->
+<div class="card" id="presences-audit-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h3 style="margin-bottom: 0.25rem;">Audit & Validation Visuelle des Présences</h3>
+            <p style="color: var(--text-secondary); font-size: 0.9rem;">Liste des étudiants ayant émargé via QR Code & GPS</p>
+        </div>
+        {% if active_seance %}
+            <!-- HTMX trigger for polling updates -->
+            <button class="btn btn-secondary" style="font-size: 0.85rem;" id="btn-refresh-list"
+                    hx-get="{% url 'liste_presences_seance' active_seance.id %}"
+                    hx-target="#presences-table-body"
+                    hx-swap="innerHTML">
+                Actualiser la liste
+            </button>
+        {% endif %}
+    </div>
+    
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.95rem;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--bg-card-border); color: var(--text-secondary);">
+                    <th style="padding: 0.75rem 1rem;">Matricule</th>
+                    <th style="padding: 0.75rem 1rem;">Nom complet</th>
+                    <th style="padding: 0.75rem 1rem;">Heure d'arrivée</th>
+                    <th style="padding: 0.75rem 1rem;">Écart de Localisation (GPS)</th>
+                    <th style="padding: 0.75rem 1rem; text-align: right;">Actions / Validation</th>
+                </tr>
+            </thead>
+            <tbody id="presences-table-body"
+                   hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+                   {% if active_seance %}
+                   hx-get="{% url 'liste_presences_seance' active_seance.id %}"
+                   hx-trigger="every 10s, load"
+                   {% endif %}
+                   hx-swap="innerHTML">
+                {% if presences %}
+                    {% for presence in presences %}
+                        <tr style="border-bottom: 1px solid var(--bg-card-border); transition: var(--transition-fast);" id="presence-row-{{ presence.id }}">
+                            <td style="padding: 1rem;">{{ presence.id_etudiant.matricule }}</td>
+                            <td style="padding: 1rem; font-weight: 500;">{{ presence.id_etudiant.id.prenom }} {{ presence.id_etudiant.id.nom }}</td>
+                            <td style="padding: 1rem;">{{ presence.heure_arrivee|time:"H:i" }}</td>
+                            <td style="padding: 1rem;">
+                                <span style="color: var(--success); font-weight: 600;">
+                                    Calcul de position...
+                                </span>
+                            </td>
+                            <td style="padding: 1rem; text-align: right;" id="presence-actions-{{ presence.id }}">
+                                {% if presence.statut == 'absent' %}
+                                    <span class="badge badge-danger">Rejeté (Absent)</span>
+                                {% elif presence.est_valide_par_prof %}
+                                    <span class="badge badge-success">Validé</span>
+                                {% else %}
+                                    <div style="display: inline-flex; gap: 0.5rem; justify-content: flex-end;">
+                                        <button class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;"
+                                                hx-post="{% url 'valider_presence' presence.id %}" hx-target="#presence-actions-{{ presence.id }}" hx-swap="innerHTML">
+                                            Valider
+                                        </button>
+                                        <button class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-color: var(--danger); color: var(--danger);"
+                                                hx-post="{% url 'rejeter_presence' presence.id %}" hx-target="#presence-actions-{{ presence.id }}" hx-swap="innerHTML">
+                                            Rejeter
+                                        </button>
+                                    </div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="5" style="padding: 2.5rem; text-align: center; color: var(--text-muted);">
+                            {% if active_seance %}
+                                En attente des premiers scans étudiants...
+                            {% else %}
+                                Aucune séance active. Démarrez un cours pour voir les pointages.
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if active_seance %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const qrContainer = document.getElementById('qrcode-container');
+        if (qrContainer) {
+            const qrcode = new QRCode(qrContainer, {
+                text: "Initialisation...",
+                width: 150,
+                height: 150,
+                colorDark : "#0b0f19",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+
+            function updateQRCode() {
+                fetch("{% url 'obtenir_seance_token' active_seance.id %}")
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.token) {
+                            qrcode.clear();
+                            qrcode.makeCode(data.token);
+                            console.log("Jeton QR mis à jour.");
+                        }
+                    })
+                    .catch(err => console.error("Erreur de récupération du jeton :", err));
+            }
+
+            // Première génération
+            updateQRCode();
+
+            // Actualisation toutes les 15 secondes
+            setInterval(updateQRCode, 15000);
+        }
+    });
+</script>
+{% endif %}
+
+{% if sessions_recentes %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('teacherStatsChart').getContext('2d');
+        
+        const labels = [];
+        const dataRates = [];
+        
+        {% for s in sessions_recentes %}
+            labels.push("{{ s.label|safe }}");
+            dataRates.push({{ s.rate }});
+        {% endfor %}
+        
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Taux de présence (%)",
+                    data: dataRates,
+                    backgroundColor: 'rgba(59, 130, 246, 0.75)',
+                    borderColor: '#3b82f6',
+                    borderWidth: 2,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                        ticks: { color: '#94a3b8' }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#94a3b8' }
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endif %}
+{% endblock %}

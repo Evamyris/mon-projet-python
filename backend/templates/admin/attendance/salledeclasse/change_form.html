@@ -1,0 +1,90 @@
+{% extends "admin/change_form.html" %}
+{% load i18n admin_modify %}
+
+{% block extrahead %}
+{{ block.super }}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const latInput = document.getElementById('id_latitude');
+        const lngInput = document.getElementById('id_longitude');
+        
+        if (latInput && lngInput) {
+            // Create the GPS capture button
+            const gpsButton = document.createElement('button');
+            gpsButton.type = 'button';
+            gpsButton.id = 'gps-capture-btn';
+            gpsButton.className = 'button';
+            gpsButton.innerText = '📍 Capturer ma position GPS';
+            gpsButton.style.marginLeft = '15px';
+            gpsButton.style.verticalAlign = 'middle';
+            gpsButton.style.backgroundColor = '#417690';
+            gpsButton.style.color = '#ffffff';
+            gpsButton.style.fontWeight = 'bold';
+            gpsButton.style.padding = '4px 10px';
+            gpsButton.style.borderRadius = '4px';
+            gpsButton.style.border = 'none';
+            gpsButton.style.cursor = 'pointer';
+            
+            // Append button next to the longitude field row or inline
+            const parentRow = latInput.closest('.form-row') || latInput.parentElement;
+            parentRow.appendChild(gpsButton);
+            
+            gpsButton.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                if (!navigator.geolocation) {
+                    alert("La géolocalisation n'est pas supportée par votre navigateur.");
+                    return;
+                }
+                
+                gpsButton.innerText = '⏳ Localisation en cours...';
+                gpsButton.disabled = true;
+                
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        
+                        latInput.value = lat.toFixed(6);
+                        lngInput.value = lng.toFixed(6);
+                        
+                        gpsButton.innerText = '✅ Position capturée !';
+                        gpsButton.style.backgroundColor = '#10b981';
+                        gpsButton.disabled = false;
+                        
+                        setTimeout(() => {
+                            gpsButton.innerText = '📍 Capturer ma position GPS';
+                            gpsButton.style.backgroundColor = '#417690';
+                        }, 3000);
+                    },
+                    function(error) {
+                        gpsButton.innerText = '❌ Erreur de capture';
+                        gpsButton.style.backgroundColor = '#ef4444';
+                        gpsButton.disabled = false;
+                        
+                        let msg = "Impossible de récupérer votre position GPS.";
+                        if (error.code === 1) {
+                            msg = "Permission refusée. Veuillez autoriser l'accès à la localisation dans votre navigateur.";
+                        } else if (error.code === 2) {
+                            msg = "Position non disponible (GPS déconnecté ou signal faible).";
+                        } else if (error.code === 3) {
+                            msg = "Délai d'attente dépassé.";
+                        }
+                        alert(msg);
+                        
+                        setTimeout(() => {
+                            gpsButton.innerText = '📍 Capturer ma position GPS';
+                            gpsButton.style.backgroundColor = '#417690';
+                        }, 3000);
+                    },
+                    {
+                        enableHighAccuracy: true,
+                        timeout: 10000,
+                        maximumAge: 0
+                    }
+                );
+            });
+        }
+    });
+</script>
+{% endblock %}

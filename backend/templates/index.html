@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+
+{% block title %}Accueil - IUC Présence{% endblock %}
+
+{% block content %}
+<div class="welcome-hero animate-fade-in" style="text-align: center; max-width: 800px; margin: 2rem auto 4rem auto;">
+    <h1 style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #ffffff 30%, var(--primary) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+        Suivi Intelligent des Assiduités
+    </h1>
+    <p style="color: var(--text-secondary); font-size: 1.15rem; margin-bottom: 2.5rem;">
+        Bienvenue sur la plateforme officielle de pointage et d'assiduité de l'<strong>Institut Universitaire de la Côte (IUC)</strong>. Un système moderne, rapide et sécurisé pour valider votre présence en cours.
+    </p>
+    <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+        <a href="{% url 'login' %}" class="btn btn-primary" id="btn-get-started">
+            Se connecter pour pointer
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </a>
+        <a href="#features-section" class="btn btn-secondary" id="btn-discover">
+            Découvrir le système
+        </a>
+    </div>
+</div>
+
+<section id="features-section" style="margin-top: 4rem;">
+    <h2 style="text-align: center; margin-bottom: 3rem; font-size: 1.75rem;">
+        Fonctionnalités Clés du Système Web
+    </h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem;">
+        <!-- Feature 1: GPS Geofencing -->
+        <div class="card" id="feat-geofence">
+            <div style="width: 48px; height: 48px; border-radius: var(--border-radius-sm); background-color: var(--primary-light); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                    <circle cx="12" cy="10" r="3"/>
+                </svg>
+            </div>
+            <h3 style="margin-bottom: 0.75rem;">Validation GPS</h3>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">
+                Vérification instantanée de votre présence physique dans le rayon de la salle de classe grâce à la géolocalisation HTML5 de votre navigateur mobile.
+            </p>
+        </div>
+
+        <!-- Feature 2: QR Code Scan -->
+        <div class="card" id="feat-qrcode">
+            <div style="width: 48px; height: 48px; border-radius: var(--border-radius-sm); background-color: rgba(20, 184, 166, 0.15); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="7"/>
+                    <rect x="14" y="3" width="7" height="7"/>
+                    <rect x="14" y="14" width="7" height="7"/>
+                    <rect x="3" y="14" width="7" height="7"/>
+                </svg>
+            </div>
+            <h3 style="margin-bottom: 0.75rem;">Scan QR Code</h3>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">
+                Scannez le QR Code dynamique projeté par l'enseignant directement à l'aide de la caméra de votre téléphone, sans installer d'application tierce.
+            </p>
+        </div>
+
+        <!-- Feature 3: Liveness Selfie -->
+        <div class="card" id="feat-liveness">
+            <div style="width: 48px; height: 48px; border-radius: var(--border-radius-sm); background-color: rgba(16, 185, 129, 0.15); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                    <circle cx="12" cy="13" r="4"/>
+                </svg>
+            </div>
+            <h3 style="margin-bottom: 0.75rem;">Contrôle de Vivacité</h3>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">
+                Capture d'un selfie rapide de vérification de présence pour éliminer les risques de fraude ou d'usurpation d'identité en classe.
+            </p>
+        </div>
+
+        <!-- Feature 4: Offline PWA -->
+        <div class="card" id="feat-offline">
+            <div style="width: 48px; height: 48px; border-radius: var(--border-radius-sm); background-color: rgba(245, 158, 11, 0.15); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 1t22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.5M5 12.5a10.94 10.94 0 0 1 5.83-2.84M8.5 16.5a5 5 0 0 1 7 0M12 20h.01"/>
+                </svg>
+            </div>
+            <h3 style="margin-bottom: 0.75rem;">Mode Hors-ligne</h3>
+            <p style="color: var(--text-secondary); font-size: 0.95rem;">
+                Réseau IUC instable ? Aucun souci. L'application Web fonctionne hors-ligne pour enregistrer votre scan et le synchroniser dès que vous captez du réseau.
+            </p>
+        </div>
+    </div>
+</section>
+{% endblock %}

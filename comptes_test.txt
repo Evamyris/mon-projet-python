@@ -1,0 +1,41 @@
+========================================================================
+             COMPTES DE TEST - APPLICATION IUC ASSIDUITÉS
+========================================================================
+
+Ce fichier contient les accès créés dans la base de données PostgreSQL 
+'gestion_presences' pour tester les différents rôles de l'application.
+
+------------------------------------------------------------------------
+1. COMPTE ADMINISTRATEUR (Accès Django Admin & Application)
+------------------------------------------------------------------------
+*   Rôle       : Administrateur
+*   Email      : admin@iuc.com
+*   Mot de passe : adminpassword
+*   Service    : IT
+*   Niveau d'accès : 1
+*   URL Admin  : http://127.0.0.1:8000/admin/
+
+------------------------------------------------------------------------
+2. COMPTE ENSEIGNANT
+------------------------------------------------------------------------
+*   Rôle       : Enseignant
+*   Email      : prof@iuc.com
+*   Mot de passe : profpassword
+*   Code prof  : ENS001
+*   Spécialité : Informatique
+*   Grade      : Maitre de conférences
+
+------------------------------------------------------------------------
+3. COMPTE ÉTUDIANT
+------------------------------------------------------------------------
+*   Rôle       : Étudiant
+*   Email      : student@iuc.com
+*   Mot de passe : studentpassword
+*   Matricule  : IUC26GL001
+*   Filière    : Génie Logiciel
+*   Niveau     : Licence 3
+
+========================================================================
+Note : L'URL locale de l'API pour l'émulateur Flutter est configurée sur 
+http://10.0.2.2:8000.
+========================================================================

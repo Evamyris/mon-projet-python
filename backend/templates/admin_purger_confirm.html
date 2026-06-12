@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+
+{% block title %}Confirmer la purge RGPD - IUC Présence{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 0 auto; padding-bottom: 3rem;">
+    
+    <!-- Back link -->
+    <div style="margin-bottom: 1.5rem;">
+        <a href="{% url 'vue_analyse_decrochage' %}" style="font-size: 0.9rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.4rem;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            Retour aux analyses
+        </a>
+    </div>
+
+    <!-- Alert / Caution box -->
+    <div class="card" style="border-color: var(--danger); background: rgba(239, 68, 68, 0.02); margin-bottom: 2rem;">
+        <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; color: var(--danger);">
+            <div style="width: 40px; height: 40px; border-radius: var(--border-radius-sm); background-color: var(--danger-bg); display: flex; align-items: center; justify-content: center;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <h2 style="margin-bottom: 0; font-size: 1.35rem;">Attention : Action Irréversible</h2>
+        </div>
+        
+        <p style="font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.5rem; color: var(--text-primary);">
+            Vous êtes sur le point de purger définitivement toutes les données personnelles de l'étudiant suivant du système :
+        </p>
+        
+        <div style="background-color: rgba(255,255,255,0.03); border: 1px solid var(--bg-card-border); padding: 1.25rem; border-radius: var(--border-radius-sm); margin-bottom: 1.5rem;">
+            <p style="margin-bottom: 0.5rem; font-size: 0.95rem;">
+                Nom complet : <strong style="color: var(--text-primary);">{{ etudiant.id.prenom }} {{ etudiant.id.nom }}</strong>
+            </p>
+            <p style="margin-bottom: 0.5rem; font-size: 0.95rem;">
+                Matricule : <strong style="color: var(--text-primary);">{{ etudiant.matricule }}</strong>
+            </p>
+            <p style="margin-bottom: 0.5rem; font-size: 0.95rem;">
+                Filière : <strong style="color: var(--text-primary);">{{ etudiant.id_filiere.nom }}</strong>
+            </p>
+            <p style="margin-bottom: 0; font-size: 0.95rem;">
+                Email : <strong style="color: var(--text-primary);">{{ etudiant.id.email }}</strong>
+            </p>
+        </div>
+
+        <p style="font-size: 0.85rem; line-height: 1.5; color: var(--text-secondary); margin-bottom: 2rem;">
+            Conformément aux directives du RGPD (Droit à l'oubli), cette opération effacera définitivement son compte utilisateur, ses informations d'assiduité, ses alertes et tout son historique d'émargement. Cette opération ne pourra pas être annulée.
+        </p>
+
+        <!-- Submit confirmation Form -->
+        <form method="post" action="{% url 'admin_purger_etudiant' etudiant.pk %}">
+            {% csrf_token %}
+            <div style="display: flex; gap: 1rem; justify-content: flex-end;">
+                <a href="{% url 'vue_analyse_decrochage' %}" class="btn btn-secondary" style="font-size: 0.9rem;">
+                    Annuler
+                </a>
+                <button type="submit" class="btn btn-primary" style="background-color: var(--danger); box-shadow: 0 4px 14px rgba(239, 68, 68, 0.3); font-size: 0.9rem;">
+                    Purger définitivement
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

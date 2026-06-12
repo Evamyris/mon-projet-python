@@ -19,12 +19,17 @@ class UtilisateurManager(BaseUserManager):
 
 
 class Utilisateur(AbstractBaseUser):
+    ROLE_CHOICES = [
+        ('administrateur', 'Administrateur'),
+        ('enseignant', 'Enseignant'),
+        ('etudiant', 'Étudiant'),
+    ]
     nom = models.CharField(max_length=100)
     prenom = models.CharField(max_length=100)
     email = models.CharField(unique=True, max_length=150)
     numero_telephone = models.CharField(max_length=20, blank=True, null=True)
     password = models.CharField(max_length=255, db_column='mot_de_passe')  # Utilise la colonne existante
-    role = models.CharField(max_length=30)
+    role = models.CharField(max_length=30, choices=ROLE_CHOICES)
 
     # Désactiver le champ last_login de base pour éviter l'erreur de colonne manquante
     last_login = None
@@ -42,6 +47,12 @@ class Utilisateur(AbstractBaseUser):
     def is_staff(self):
         return self.role == 'administrateur'
 
+    def has_perm(self, perm, obj=None):
+        return self.role == 'administrateur'
+
+    def has_module_perms(self, app_label):
+        return self.role == 'administrateur'
+
     class Meta:
         managed = False  # Garder False pour ne pas écraser vos tables pgAdmin existantes
         db_table = 'utilisateur'
@@ -51,8 +62,14 @@ class Utilisateur(AbstractBaseUser):
 
 
 class Administrateur(models.Model):
+    SERVICE_CHOICES = [
+        ('scolarite', 'Scolarité'),
+        ('IT', 'IT'),
+        ('direction', 'Direction'),
+        ('autre', 'Autre'),
+    ]
     id = models.OneToOneField(Utilisateur, on_delete=models.CASCADE, db_column='id', primary_key=True)
-    service = models.CharField(max_length=50, blank=True, null=True)
+    service = models.CharField(max_length=50, choices=SERVICE_CHOICES, blank=True, null=True)
     niveau_acces = models.IntegerField(blank=True, null=True)
     est_cloturee = models.BooleanField(blank=True, null=True)
 
@@ -135,6 +152,11 @@ class SalleDeClasse(models.Model):
 
 
 class SeanceCours(models.Model):
+    STATUT_CHOICES = [
+        ('ouvert', 'Ouvert'),
+        ('ferme', 'Fermé'),
+        ('annule', 'Annulé'),
+    ]
     id_enseignant = models.ForeignKey(Enseignant, on_delete=models.SET_NULL, db_column='id_enseignant', blank=True, null=True)
     id_salle = models.ForeignKey(SalleDeClasse, on_delete=models.SET_NULL, db_column='id_salle', blank=True, null=True)
     id_cours = models.ForeignKey(Cours, on_delete=models.CASCADE, db_column='id_cours', blank=True, null=True)
@@ -142,7 +164,7 @@ class SeanceCours(models.Model):
     heure_debut_prevue = models.TimeField(blank=True, null=True)
     heure_fin_prevue = models.TimeField(blank=True, null=True)
     heure_debut_reelle = models.TimeField(blank=True, null=True)
-    statut = models.CharField(max_length=20, blank=True, null=True)
+    statut = models.CharField(max_length=20, choices=STATUT_CHOICES, blank=True, null=True, default='ouvert')
     qr_code_dynamique = models.TextField(blank=True, null=True)
 
     class Meta:
@@ -154,11 +176,17 @@ class SeanceCours(models.Model):
 
 
 class Presence(models.Model):
+    STATUT_CHOICES = [
+        ('present', 'Présent'),
+        ('absent', 'Absent'),
+        ('retard', 'Retard'),
+        ('excuse', 'Excusé'),
+    ]
     id_etudiant = models.ForeignKey(Etudiant, on_delete=models.CASCADE, db_column='id_etudiant', blank=True, null=True)
     id_seance_cours = models.ForeignKey(SeanceCours, on_delete=models.CASCADE, db_column='id_seance_cours', blank=True, null=True)
     heure_arrivee = models.TimeField(blank=True, null=True)
     heure_depart = models.TimeField(blank=True, null=True)
-    statut = models.CharField(max_length=20, blank=True, null=True)
+    statut = models.CharField(max_length=20, choices=STATUT_CHOICES, blank=True, null=True)
     est_valide_par_prof = models.BooleanField(blank=True, null=True)
     latitude_capture = models.FloatField(blank=True, null=True)
     longitude_capture = models.FloatField(blank=True, null=True)
@@ -173,9 +201,14 @@ class Presence(models.Model):
 
 
 class Alerte(models.Model):
+    TYPE_CHOICES = [
+        ('sms', 'SMS'),
+        ('email', 'E-mail'),
+        ('push', 'Notification Push'),
+    ]
     id_etudiant = models.ForeignKey(Etudiant, on_delete=models.SET_NULL, db_column='id_etudiant', blank=True, null=True)
     id_seance_cours = models.ForeignKey(SeanceCours, on_delete=models.CASCADE, db_column='id_seance_cours', blank=True, null=True)
-    type = models.CharField(max_length=20, blank=True, null=True)
+    type = models.CharField(max_length=20, choices=TYPE_CHOICES, blank=True, null=True)
     message = models.TextField(blank=True, null=True)
     date_envoi = models.DateTimeField(blank=True, null=True)
 
@@ -185,3 +218,19 @@ class Alerte(models.Model):
 
     def __str__(self):
         return f"Alerte {self.type} - {self.id_etudiant.id.nom}"
+
+
+class JournalAudit(models.Model):
+    utilisateur = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, blank=True, null=True)
+    action = models.CharField(max_length=100)
+    details = models.TextField()
+    date_evenement = models.DateTimeField(auto_now_add=True)
+    ip_adresse = models.CharField(max_length=45, blank=True, null=True)
+    user_agent = models.CharField(max_length=255, blank=True, null=True)
+
+    class Meta:
+        db_table = 'journal_audit'
+        managed = True
+
+    def __str__(self):
+        return f"{self.date_evenement} - {self.action} by {self.utilisateur}"

@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+
+{% block title %}Journal d'Audit - IUC Présence{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <h1 style="font-size: 2rem;">Journal d'Audit & Sécurité</h1>
+    <p style="color: var(--text-secondary);">
+        Historique inaltérable de tous les événements système (connexions, émargements, modifications GPS et purges RGPD).
+    </p>
+</div>
+
+<!-- Filters Card -->
+<div class="card" style="margin-bottom: 2rem;">
+    <form method="get" action="{% url 'admin_audit_log' %}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; align-items: end;">
+        
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="search" class="form-label">Recherche</label>
+            <input type="text" name="search" id="search" class="form-control" placeholder="Utilisateur, IP, détails..." value="{{ search_query }}">
+        </div>
+        
+        <div class="form-group" style="margin-bottom: 0;">
+            <label for="action" class="form-label">Type d'Action</label>
+            <select name="action" id="action" class="form-control" style="cursor: pointer;">
+                <option value="">-- Toutes les actions --</option>
+                {% for act_type in actions_types %}
+                    <option value="{{ act_type }}" {% if action_query == act_type %}selected{% endif %}>{{ act_type }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        
+        <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+            <button type="submit" class="btn btn-primary" style="padding: 0.75rem 1.25rem;">
+                Filtrer
+            </button>
+            <a href="{% url 'admin_audit_log' %}" class="btn btn-secondary" style="padding: 0.75rem 1.25rem;">
+                Réinitialiser
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- Logs list card -->
+<div class="card">
+    <div style="margin-bottom: 1.5rem;">
+        <h3 style="margin-bottom: 0.25rem;">Journal d'Événements</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">
+            Affichage des 200 derniers événements de sécurité.
+        </p>
+    </div>
+    
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--bg-card-border); color: var(--text-secondary);">
+                    <th style="padding: 0.75rem 1rem; width: 15%;">Date / Heure</th>
+                    <th style="padding: 0.75rem 1rem; width: 15%;">Action</th>
+                    <th style="padding: 0.75rem 1rem; width: 20%;">Utilisateur</th>
+                    <th style="padding: 0.75rem 1rem; width: 15%;">Adresse IP</th>
+                    <th style="padding: 0.75rem 1rem; width: 35%;">Détails</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                    <tr style="border-bottom: 1px solid var(--bg-card-border); transition: var(--transition-fast);">
+                        <td style="padding: 1rem; color: var(--text-secondary);">{{ log.date_evenement|date:"Y-m-d H:i:s" }}</td>
+                        <td style="padding: 1rem;">
+                            <span class="badge {% if log.action == 'FRAUDE_GPS' or log.action == 'FRAUDE_QR_CODE' %}badge-danger{% elif log.action == 'PURGE_RGPD' %}badge-warning{% else %}badge-success{% endif %}" style="font-size: 0.68rem;">
+                                {{ log.action }}
+                            </span>
+                        </td>
+                        <td style="padding: 1rem; font-weight: 500;">
+                            {% if log.utilisateur %}
+                                {{ log.utilisateur.prenom }} {{ log.utilisateur.nom }} <br/>
+                                <small style="color: var(--text-muted); font-size: 0.75rem;">{{ log.utilisateur.email }}</small>
+                            {% else %}
+                                <span style="color: var(--text-muted);">Système anonyme</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 1rem; font-family: monospace; color: var(--text-secondary);">{{ log.ip_adresse }}</td>
+                        <td style="padding: 1rem; color: var(--text-primary); line-height: 1.4;">
+                            {{ log.details }} <br/>
+                            <small style="color: var(--text-muted); font-size: 0.72rem; display: block; margin-top: 0.25rem;">
+                                <strong>Appareil :</strong> {{ log.user_agent }}
+                            </small>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5" style="padding: 2.5rem; text-align: center; color: var(--text-muted);">
+                            Aucun enregistrement trouvé dans le journal d'audit.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

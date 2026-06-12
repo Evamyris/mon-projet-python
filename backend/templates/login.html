@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+
+{% block title %}Connexion - IUC Présence{% endblock %}
+
+{% block extra_head %}
+<style>
+    body {
+        overflow: hidden !important;
+        height: 100vh !important;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+</style>
+{% endblock %}
+
+<!-- Hiding Header, Footer and Default Messages for full-screen card focus -->
+{% block header %}{% endblock %}
+{% block messages %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block main_container %}
+<div style="display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 1.5rem; box-sizing: border-box; width: 100%;">
+    <div class="card animate-fade-in" style="width: 100%; max-width: 420px; box-shadow: var(--shadow-md); border-color: rgba(255, 255, 255, 0.08); margin: auto;">
+        
+        <!-- Login Header -->
+        <div style="text-align: center; margin-bottom: 1.5rem;">
+            <div style="width: 52px; height: 52px; border-radius: var(--border-radius-sm); background: linear-gradient(135deg, var(--primary), var(--secondary)); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; box-shadow: var(--shadow-glow);">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+            </div>
+            <h2 style="font-size: 1.5rem; margin-bottom: 0.25rem;">Connexion</h2>
+            <p style="color: var(--text-secondary); font-size: 0.85rem;">Accédez à votre espace IUC Présence</p>
+        </div>
+
+        <!-- Messages inside card -->
+        {% if messages %}
+            <div style="margin-bottom: 1.25rem;">
+                {% for message in messages %}
+                    <div class="alert {% if message.tags == 'danger' %}alert-danger{% else %}alert-success{% endif %}" style="padding: 0.6rem 0.85rem; font-size: 0.85rem; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; border-radius: var(--border-radius-sm); border-width: 1px;">
+                        {% if message.tags == 'danger' %}
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                        {% else %}
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                        {% endif %}
+                        <span>{{ message }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <!-- Login Form -->
+        <form method="post" action="{% url 'login' %}" id="login-form">
+            {% csrf_token %}
+            
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+
+            <!-- Email Field -->
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <label for="id_username" class="form-label" style="font-size: 0.8rem; margin-bottom: 0.25rem;">Adresse Email</label>
+                <input type="email" name="username" id="id_username" class="form-control" style="padding: 0.65rem 0.85rem; font-size: 0.9rem;" placeholder="exemple@myiuc.com" required autocomplete="email" autofocus>
+            </div>
+
+            <!-- Password Field -->
+            <div class="form-group" style="margin-bottom: 1rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                    <label for="id_password" class="form-label" style="font-size: 0.8rem; margin-bottom: 0;">Mot de passe</label>
+                    <a href="#" style="font-size: 0.75rem; color: var(--primary);">Mot de passe oublié ?</a>
+                </div>
+                <input type="password" name="password" id="id_password" class="form-control" style="padding: 0.65rem 0.85rem; font-size: 0.9rem;" placeholder="••••••••" required autocomplete="current-password">
+            </div>
+
+            <!-- Remember Me & Help -->
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem;">
+                <input type="checkbox" id="remember_me" name="remember_me" style="accent-color: var(--primary); width: 14px; height: 14px; cursor: pointer;">
+                <label for="remember_me" style="font-size: 0.8rem; color: var(--text-secondary); cursor: pointer; user-select: none;">Se souvenir de moi</label>
+            </div>
+
+            <!-- Submit Button -->
+            <button type="submit" class="btn btn-primary btn-block" style="padding: 0.65rem 1.2rem;" id="btn-submit-login">
+                Se connecter
+            </button>
+        </form>
+
+        <!-- Alternative actions -->
+        <div style="text-align: center; margin-top: 1.25rem; border-top: 1px solid var(--bg-card-border); padding-top: 1rem;">
+            <p style="color: var(--text-muted); font-size: 0.75rem; line-height: 1.4;">
+                Besoin d'aide ? Contactez le service informatique de l'IUC.
+            </p>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% if presence.statut == 'absent' %}
+    <span class="badge badge-danger">Rejeté (Absent)</span>
+{% elif presence.est_valide_par_prof %}
+    <span class="badge badge-success">Validé</span>
+{% else %}
+    <div style="display: inline-flex; gap: 0.5rem; justify-content: flex-end;">
+        <button class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;"
+                hx-post="{% url 'valider_presence' presence.id %}" hx-target="closest td" hx-swap="innerHTML">
+            Valider
+        </button>
+        <button class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-color: var(--danger); color: var(--danger);"
+                hx-post="{% url 'rejeter_presence' presence.id %}" hx-target="closest td" hx-swap="innerHTML">
+            Rejeter
+        </button>
+    </div>
+{% endif %}

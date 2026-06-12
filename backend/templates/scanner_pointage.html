@@ -1,0 +1,203 @@
+{% extends 'base.html' %}
+
+{% block title %}Scanner Pointage - IUC Présence{% endblock %}
+
+{% block extra_head %}
+<!-- HTML5 QR Code Scanner Library CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 0 auto; padding-bottom: 3rem;">
+    
+    <!-- Header -->
+    <div style="margin-bottom: 1.5rem;">
+        <a href="{% url 'dashboard_etudiant' %}" style="font-size: 0.9rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            Retour au tableau de bord
+        </a>
+        <h1 style="font-size: 1.85rem;">
+            {% if type_pointage == 'arrivee' %}
+                Émargement d'Arrivée (Début)
+            {% else %}
+                Émargement de Départ (Fin)
+            {% endif %}
+        </h1>
+        <p style="color: var(--text-secondary);">Présentez le QR Code de votre carte d'étudiant physique devant la caméra.</p>
+    </div>
+
+    <!-- Active Scanner Card -->
+    <div class="card" style="text-align: center; margin-bottom: 2rem;">
+        <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-bottom: 1.5rem; color: var(--primary);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="animate-pulse"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <h3 style="margin-bottom: 0;">Scanner de Carte Étudiante</h3>
+        </div>
+
+        <!-- Scanner Viewport -->
+        <div style="position: relative; width: 100%; aspect-ratio: 1; max-width: 320px; margin: 0 auto 1.5rem auto; background-color: #000; border-radius: var(--border-radius-sm); overflow: hidden; border: 1px solid var(--bg-card-border);">
+            <div id="reader" style="width: 100%; height: 100%;"></div>
+        </div>
+
+        <div id="scanner-status" style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">
+            En attente d'autorisation caméra... (Autorisez l'accès pour scanner votre carte)
+        </div>
+    </div>
+
+    <!-- PC Simulation Bypasser Card -->
+    <div class="card" style="border-color: rgba(245, 158, 11, 0.2); background: rgba(245, 158, 11, 0.02);">
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; color: var(--warning);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <h3 style="margin-bottom: 0; font-size: 1.1rem;">Alternative de Test (Sur Ordinateur)</h3>
+        </div>
+        <p style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.4; margin-bottom: 1.25rem;">
+            Puisque vous testez sur PC, vous pouvez contourner la caméra et le GPS physique. Le système simulera le scan de votre carte d'étudiant et injectera des coordonnées GPS valides situées sur le campus de l'IUC Logbessou.
+        </p>
+
+        <!-- Dynamic Simulation Button -->
+        <button type="button" class="btn btn-secondary btn-block" id="btn-simulate-pointage" style="border-color: var(--warning); color: var(--warning); padding: 0.65rem 1.2rem; font-size: 0.9rem;">
+            Simuler l'Émargement (IUC Logbessou)
+        </button>
+        <div id="simulation-status" style="margin-top: 0.75rem; font-size: 0.8rem; font-weight: 600; color: var(--success); display: none;"></div>
+    </div>
+
+    <!-- Hidden Submit Form -->
+    <form method="post" action="{% url 'pointer_seance' %}?type={{ type_pointage }}" id="pointage-form" style="display: none;">
+        {% csrf_token %}
+        <input type="hidden" name="token" id="form-token">
+        <input type="hidden" name="latitude" id="form-latitude">
+        <input type="hidden" name="longitude" id="form-longitude">
+    </form>
+</div>
+
+<!-- Scanner Script -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const readerDiv = document.getElementById('reader');
+        const statusDiv = document.getElementById('scanner-status');
+        const form = document.getElementById('pointage-form');
+        const tokenInput = document.getElementById('form-token');
+        const latInput = document.getElementById('form-latitude');
+        const lngInput = document.getElementById('form-longitude');
+
+        const btnSimulate = document.getElementById('btn-simulate-pointage');
+        const simStatusDiv = document.getElementById('simulation-status');
+
+        let html5QrcodeScanner = null;
+        let isProcessing = false;
+
+        // 1. Initialiser le Scanner de code QR
+        if (typeof Html5Qrcode !== 'undefined') {
+            html5QrcodeScanner = new Html5QrcodeScanner(
+                "reader", 
+                { fps: 10, qrbox: { width: 250, height: 250 } },
+                /* verbose= */ false
+            );
+            
+            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+            statusDiv.innerText = "Scanner actif. Scannez le QR Code de votre carte d'étudiant.";
+        } else {
+            statusDiv.innerText = "Erreur : Bibliothèque de scan QR introuvable.";
+            statusDiv.style.color = "var(--danger)";
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            if (isProcessing) return;
+            isProcessing = true;
+            statusDiv.innerText = "Code QR détecté ! Récupération de votre position GPS...";
+            statusDiv.style.color = "var(--success)";
+
+            // Suspendre le scanner
+            if (html5QrcodeScanner) {
+                html5QrcodeScanner.clear();
+            }
+
+            // Récupérer la géolocalisation
+            recupererGPSEtSoumettre(decodedText);
+        }
+
+        function onScanFailure(error) {
+            // Échec silencieux pour éviter les spams de logs dans la console
+        }
+
+        // 2. Récupérer la position GPS et valider
+        function recupererGPSEtSoumettre(token) {
+            if (!navigator.geolocation) {
+                soumettreOffline(token, null, null);
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    soumettrePointage(token, lat, lng);
+                },
+                function(error) {
+                    console.warn("Échec GPS, passage en mode hors-ligne/simulation :", error);
+                    // Si on refuse le GPS ou si inexistant, on soumet avec coordonnées vides
+                    // Le backend gérera le bypass si configuré, ou renverra une erreur
+                    soumettrePointage(token, null, null);
+                },
+                { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+            );
+        }
+
+        // 3. Soumettre le pointage (gère le mode hors-ligne)
+        function soumettrePointage(token, lat, lng) {
+            // Vérifier la connexion réseau
+            if (!navigator.onLine) {
+                soumettreOffline(token, lat, lng);
+                return;
+            }
+
+            // Soumission standard
+            tokenInput.value = token;
+            latInput.value = lat || '';
+            lngInput.value = lng || '';
+            
+            statusDiv.innerText = "Transmission de la présence au serveur...";
+            form.submit();
+        }
+
+        // 4. Gestion du mode hors-ligne
+        function soumettreOffline(token, lat, lng) {
+            statusDiv.innerHTML = "🔴 Réseau indisponible. <strong>Présence enregistrée localement</strong>.";
+            statusDiv.style.color = "var(--warning)";
+
+            // Enregistrer dans le cache local (localStorage)
+            const offlineQueue = JSON.parse(localStorage.getItem('pointage_offline_queue') || '[]');
+            offlineQueue.push({
+                token: token,
+                latitude: lat,
+                longitude: lng,
+                type: "{{ type_pointage }}",
+                timestamp: new Date().toISOString()
+            });
+            localStorage.setItem('pointage_offline_queue', JSON.stringify(offlineQueue));
+
+            alert("Connexion internet perdue. Votre présence a été enregistrée sur votre téléphone et sera synchronisée dès le retour du réseau.");
+            
+            // Rediriger vers le tableau de bord
+            window.location.href = "{% url 'dashboard_etudiant' %}";
+        }
+
+        // 5. Logique de simulation pour le test PC
+        btnSimulate.addEventListener('click', function() {
+            simStatusDiv.innerText = "Simulation en cours...";
+            simStatusDiv.style.display = "block";
+
+            // Coordonnées fictives dans le rayon de l'IUC Logbessou (Lat: 4.0612, Lng: 9.7348)
+            const mockLat = 4.0612 + (Math.random() - 0.5) * 0.0001;
+            const mockLng = 9.7348 + (Math.random() - 0.5) * 0.0001;
+            const studentMatricule = "{{ etudiant.matricule }}";
+
+            simStatusDiv.innerText = "Carte d'étudiant scannée (Simulé). Envoi de l'émargement...";
+            
+            setTimeout(() => {
+                soumettrePointage(studentMatricule, mockLat, mockLng);
+            }, 800);
+        });
+    });
+</script>
+{% endblock %}

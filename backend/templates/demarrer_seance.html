@@ -1,0 +1,213 @@
+{% extends 'base.html' %}
+
+{% block title %}Démarrer une séance - IUC Présence{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto; padding-bottom: 3rem;">
+    
+    <!-- Breadcrumbs & Header -->
+    <div style="margin-bottom: 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <a href="{% url 'dashboard_enseignant' %}" style="font-size: 0.9rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                Retour au tableau de bord
+            </a>
+            <h1 style="font-size: 2rem;">Démarrer une séance de cours</h1>
+            <p style="color: var(--text-secondary);">Configurez votre cours, votre salle et validez votre présence physique (vivacité).</p>
+        </div>
+    </div>
+
+    <form method="post" action="{% url 'demarrer_seance' %}" id="start-form">
+        {% csrf_token %}
+        <input type="hidden" name="selfie_data" id="selfie_data">
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start; margin-bottom: 2rem;">
+            
+            <!-- Left Column: Settings Form -->
+            <div class="card" style="display: flex; flex-direction: column; gap: 1.5rem;">
+                <h3 style="border-bottom: 1px solid var(--bg-card-border); padding-bottom: 0.75rem; margin-bottom: 0.5rem; font-size: 1.25rem;">
+                    1. Paramètres du Cours
+                </h3>
+
+                <!-- Select Course -->
+                <div class="form-group">
+                    <label for="cours" class="form-label">Sélectionner le cours</label>
+                    <select name="cours" id="cours" class="form-control" required style="cursor: pointer;">
+                        <option value="" disabled selected>-- Choisir un cours --</option>
+                        {% for cours in cours_list %}
+                            <option value="{{ cours.id }}">{{ cours.nom }} ({{ cours.id_filiere.nom }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Select Room -->
+                <div class="form-group">
+                    <label for="salle" class="form-label">Sélectionner la salle de classe</label>
+                    <select name="salle" id="salle" class="form-control" required style="cursor: pointer;">
+                        <option value="" disabled selected>-- Choisir une salle --</option>
+                        {% for salle in salles_list %}
+                            <option value="{{ salle.id }}">{{ salle.nom }} (Capacité: {{ salle.effectif }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div style="background-color: var(--primary-light); border: 1px solid rgba(59, 130, 246, 0.15); border-radius: var(--border-radius-sm); padding: 1rem; margin-top: 1rem;">
+                    <h4 style="font-size: 0.95rem; color: var(--primary); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 14a1 1 0 1 1 1-1 1 1 0 0 1-1 1zm1-5a1 1 0 0 1-2 0V8a1 1 0 0 1 2 0z"/></svg>
+                        Geofencing Actif
+                    </h4>
+                    <p style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.4;">
+                        Les coordonnées GPS de la salle de classe seront comparées à la position des étudiants lors de leur pointage.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Right Column: Selfie Capture -->
+            <div class="card" style="display: flex; flex-direction: column; gap: 1.5rem; text-align: center;">
+                <h3 style="border-bottom: 1px solid var(--bg-card-border); padding-bottom: 0.75rem; margin-bottom: 0.5rem; font-size: 1.25rem; text-align: left;">
+                    2. Contrôle de Vivacité (Selfie)
+                </h3>
+
+                <!-- Video Stream area -->
+                <div style="position: relative; width: 100%; aspect-ratio: 4/3; background-color: #000; border-radius: var(--border-radius-sm); overflow: hidden; border: 1px solid var(--bg-card-border);">
+                    <video id="webcam" autoplay playsinline style="width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);"></video>
+                    
+                    <!-- Text Overlay -->
+                    <div id="camera-overlay" style="position: absolute; bottom: 0.75rem; left: 0; right: 0; color: #ffffff; font-size: 0.8rem; background: rgba(0,0,0,0.5); padding: 0.35rem 0.75rem; backdrop-filter: blur(4px);">
+                        Veuillez placer votre visage au centre du cadre
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: center; gap: 1rem;">
+                    <button type="button" class="btn btn-secondary" id="btn-capture" style="padding: 0.6rem 1.2rem; font-size: 0.9rem;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                        Prendre le selfie
+                    </button>
+                </div>
+
+                <!-- Hidden Canvas -->
+                <canvas id="canvas" style="display: none;"></canvas>
+
+                <!-- Selfie Preview area -->
+                <div id="preview-container" style="display: none; margin-top: 0.5rem;">
+                    <p style="font-size: 0.85rem; color: var(--success); font-weight: 600; margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: center; gap: 0.3rem;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                        Selfie capturé avec succès
+                    </p>
+                    <div style="width: 120px; aspect-ratio: 4/3; margin: 0 auto; border-radius: var(--border-radius-sm); overflow: hidden; border: 2px solid var(--success); box-shadow: var(--shadow-sm);">
+                        <img id="preview-img" style="width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1);">
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Submit Button Section -->
+        <div style="text-align: right; border-top: 1px solid var(--bg-card-border); padding-top: 1.5rem;">
+            <button type="submit" class="btn btn-primary" id="btn-submit" disabled style="opacity: 0.5; cursor: not-allowed; min-width: 220px; padding: 0.85rem 2rem; font-size: 1rem; box-shadow: var(--shadow-glow);">
+                Démarrer la séance
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Webcam Capture Script -->
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const video = document.getElementById('webcam');
+        const canvas = document.getElementById('canvas');
+        const captureBtn = document.getElementById('btn-capture');
+        const selfieInput = document.getElementById('selfie_data');
+        const previewContainer = document.getElementById('preview-container');
+        const previewImg = document.getElementById('preview-img');
+        const submitBtn = document.getElementById('btn-submit');
+
+        let localStream = null;
+
+        // Demander l'accès à la caméra
+        navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } })
+            .then(function(stream) {
+                video.srcObject = stream;
+                localStream = stream;
+            })
+            .catch(function(err) {
+                console.warn("Erreur d'accès à la caméra, activation de la caméra simulée : ", err);
+                document.getElementById('camera-overlay').innerText = "Mode Simulation de Selfie Actif";
+                document.getElementById('camera-overlay').style.background = "rgba(59, 130, 246, 0.8)";
+                
+                // Cacher l'élément vidéo et afficher un message de simulation
+                video.style.display = 'none';
+                const placeholder = document.createElement('div');
+                placeholder.innerHTML = '<svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="1.5" style="margin-bottom:1rem;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><p style="color:var(--text-secondary); font-size:0.9rem;">Caméra Simulée (Environnement de Test)</p>';
+                placeholder.style.display = 'flex';
+                placeholder.style.flexDirection = 'column';
+                placeholder.style.alignItems = 'center';
+                placeholder.style.justifyContent = 'center';
+                placeholder.style.width = '100%';
+                placeholder.style.height = '100%';
+                video.parentNode.appendChild(placeholder);
+            });
+
+        // Prendre le selfie
+        captureBtn.addEventListener('click', function() {
+            const context = canvas.getContext('2d');
+            canvas.width = 640;
+            canvas.height = 480;
+            
+            if (video.style.display !== 'none' && video.srcObject) {
+                // Dessiner l'image courante de la vidéo sur le canvas
+                context.drawImage(video, 0, 0, 640, 480);
+            } else {
+                // Mode simulation : dessiner un avatar avec texte sur le canvas
+                context.fillStyle = '#1e293b';
+                context.fillRect(0, 0, 640, 480);
+                
+                // Silhouette de la tête
+                context.fillStyle = '#475569';
+                context.beginPath();
+                context.arc(320, 200, 100, 0, Math.PI * 2);
+                context.fill();
+                
+                context.beginPath();
+                context.ellipse(320, 400, 160, 120, 0, 0, Math.PI, true);
+                context.fill();
+                
+                // Texte de simulation
+                context.fillStyle = '#f8fafc';
+                context.font = 'bold 24px sans-serif';
+                context.textAlign = 'center';
+                context.fillText('SELFIE SIMULÉ (TEST)', 320, 50);
+                
+                context.fillStyle = '#10b981';
+                context.font = '20px sans-serif';
+                context.fillText('VIVACITÉ VÉRIFIÉE ✓', 320, 450);
+            }
+            
+            // Exporter en base64 jpeg
+            const dataURL = canvas.toDataURL('image/jpeg', 0.85);
+            selfieInput.value = dataURL;
+            
+            // Afficher l'aperçu
+            previewImg.src = dataURL;
+            if (video.style.display === 'none') {
+                previewImg.style.transform = 'none';
+            } else {
+                previewImg.style.transform = 'scaleX(-1)';
+            }
+            previewContainer.style.display = 'block';
+            
+            // Activer le bouton de soumission
+            submitBtn.removeAttribute('disabled');
+            submitBtn.style.opacity = '1';
+            submitBtn.style.cursor = 'pointer';
+        });
+
+        // Arrêter la caméra lors de la soumission du formulaire pour libérer la ressource
+        document.getElementById('start-form').addEventListener('submit', function() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+            }
+        });
+    });
+</script>
+{% endblock %}

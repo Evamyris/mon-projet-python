@@ -1,0 +1,54 @@
+{% for presence in presences %}
+<tr style="border-bottom: 1px solid var(--bg-card-border); transition: var(--transition-fast);" id="presence-row-{{ presence.id }}">
+    <td style="padding: 1rem;">{{ presence.id_etudiant.matricule }}</td>
+    <td style="padding: 1rem; font-weight: 500;">{{ presence.id_etudiant.id.prenom }} {{ presence.id_etudiant.id.nom }}</td>
+    <td style="padding: 1rem;">{{ presence.heure_arrivee|time:"H:i" }}</td>
+    <td style="padding: 1rem;">
+        <span style="font-weight: 600; color: {% if presence.gps_status == 'success' %}var(--success){% elif presence.gps_status == 'danger' %}var(--danger){% else %}var(--warning){% endif %};">
+            {{ presence.gps_message }}
+        </span>
+    </td>
+    <td style="padding: 1rem; text-align: right;" id="presence-actions-{{ presence.id }}">
+        {% if presence.statut == 'absent' %}
+            <span class="badge badge-danger">Rejeté (Absent)</span>
+        {% elif presence.est_valide_par_prof %}
+            <span class="badge badge-success">Validé</span>
+        {% else %}
+            <div style="display: inline-flex; gap: 0.5rem; justify-content: flex-end;">
+                <button class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;"
+                        hx-post="{% url 'valider_presence' presence.id %}" hx-target="#presence-actions-{{ presence.id }}" hx-swap="innerHTML">
+                    Valider
+                </button>
+                <button class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem; border-color: var(--danger); color: var(--danger);"
+                        hx-post="{% url 'rejeter_presence' presence.id %}" hx-target="#presence-actions-{{ presence.id }}" hx-swap="innerHTML">
+                    Rejeter
+                </button>
+            </div>
+        {% endif %}
+    </td>
+</tr>
+{% empty %}
+<tr>
+    <td colspan="5" style="padding: 2.5rem; text-align: center; color: var(--text-muted);">
+        En attente des premiers scans étudiants...
+    </td>
+</tr>
+{% endfor %}
+
+<!-- Out of band swap for the fraud alerts feed -->
+<div id="alerts-feed" hx-swap-oob="true">
+    {% if alertes %}
+        {% for alerte in alertes %}
+            <div class="alert alert-danger" style="margin-bottom: 0.75rem; font-size: 0.85rem; padding: 0.75rem 1rem;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <div style="display: flex; flex-direction: column; text-align: left;">
+                    <strong style="font-weight: 600;">Fraude Suspectée - {{ alerte.id_etudiant.id.prenom }} {{ alerte.id_etudiant.id.nom }} ({{ alerte.id_etudiant.matricule }})</strong>
+                    <span style="color: rgba(239, 68, 68, 0.9); margin-top: 0.1rem; line-height: 1.35;">{{ alerte.message }}</span>
+                    <small style="color: var(--text-muted); margin-top: 0.25rem;">{{ alerte.date_envoi|date:"H:i:s" }}</small>
+                </div>
+            </div>
+        {% endfor %}
+    {% else %}
+        <p style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 2rem 0;">Aucune tentative de fraude suspectée pour cette séance.</p>
+    {% endif %}
+</div>

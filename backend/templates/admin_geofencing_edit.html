@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+
+{% block title %}Configurer GPS - {{ salle.nom }} - IUC Présence{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 0 auto; padding-bottom: 3rem;">
+    
+    <!-- Breadcrumbs -->
+    <a href="{% url 'admin_geofencing_list' %}" style="font-size: 0.9rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 1.5rem;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Retour à la liste des salles
+    </a>
+
+    <div style="margin-bottom: 2rem;">
+        <h1 style="font-size: 1.85rem;">Configurer le GPS : {{ salle.nom }}</h1>
+        <p style="color: var(--text-secondary);">Enregistrez la position géographique précise de cette salle.</p>
+    </div>
+
+    <!-- Edit Form Card -->
+    <div class="card">
+        <form method="post" action="{% url 'admin_geofencing_edit' salle.id %}" id="gps-form">
+            {% csrf_token %}
+
+            <!-- Capture Button -->
+            <div style="margin-bottom: 2rem; border-bottom: 1px solid var(--bg-card-border); padding-bottom: 1.5rem; text-align: center;">
+                <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 1rem;">
+                    Si vous êtes physiquement présent au centre ou à l'intérieur de la salle de classe, utilisez le bouton ci-dessous pour capturer directement la position GPS de votre mobile.
+                </p>
+                <button type="button" class="btn btn-primary btn-block" id="btn-gps-capture">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 0.25rem;">
+                        <circle cx="12" cy="12" r="10"/>
+                        <circle cx="12" cy="12" r="3"/>
+                        <line x1="12" y1="1" x2="12" y2="3"/>
+                        <line x1="12" y1="21" x2="12" y2="23"/>
+                        <line x1="1" y1="12" x2="3" y2="12"/>
+                        <line x1="21" y1="12" x2="23" y2="12"/>
+                    </svg>
+                    Capturer ma position GPS actuelle
+                </button>
+                <div id="gps-status" style="margin-top: 0.75rem; font-size: 0.82rem; font-weight: 600; display: none;"></div>
+            </div>
+
+            <!-- Manual Fields -->
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+                <label for="latitude" class="form-label">Latitude</label>
+                <input type="number" step="any" name="latitude" id="latitude" class="form-control" placeholder="Ex: 4.0601" value="{{ salle.latitude|default_if_none:'' }}" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.25rem;">
+                <label for="longitude" class="form-label">Longitude</label>
+                <input type="number" step="any" name="longitude" id="longitude" class="form-control" placeholder="Ex: 9.7302" value="{{ salle.longitude|default_if_none:'' }}" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label for="rayon_geofence" class="form-label">Rayon d'action / Validité (en mètres)</label>
+                <input type="number" step="any" name="rayon_geofence" id="rayon_geofence" class="form-control" placeholder="Ex: 25" value="{{ salle.rayon_geofence|default_if_none:'25.0' }}" required>
+                <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+                    Rayon de tolérance (autour du centre GPS) dans lequel l'étudiant doit se situer pour valider sa présence. Recommandé : 20 à 50 mètres.
+                </p>
+            </div>
+
+            <!-- Submit -->
+            <button type="submit" class="btn btn-primary btn-block" style="margin-top: 1rem; background: linear-gradient(135deg, var(--primary), var(--secondary)); box-shadow: var(--shadow-glow);">
+                Enregistrer la configuration
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const btnCapture = document.getElementById('btn-gps-capture');
+        const statusDiv = document.getElementById('gps-status');
+        const latInput = document.getElementById('latitude');
+        const lngInput = document.getElementById('longitude');
+
+        btnCapture.addEventListener('click', function() {
+            if (!navigator.geolocation) {
+                statusDiv.innerText = "La géolocalisation n'est pas supportée par votre navigateur.";
+                statusDiv.style.color = "var(--danger)";
+                statusDiv.style.display = "block";
+                return;
+            }
+
+            statusDiv.innerText = "Récupération de la position GPS en cours...";
+            statusDiv.style.color = "var(--primary)";
+            statusDiv.style.display = "block";
+
+            const options = {
+                enableHighAccuracy: true,
+                timeout: 8000,
+                maximumAge: 0
+            };
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    latInput.value = lat;
+                    lngInput.value = lng;
+                    
+                    statusDiv.innerText = "Position GPS capturée avec succès ! (Précision : " + Math.round(position.coords.accuracy) + "m)";
+                    statusDiv.style.color = "var(--success)";
+                },
+                function(error) {
+                    console.error("GPS Error: ", error);
+                    let msg = "Erreur GPS : ";
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            msg += "L'accès à la localisation a été refusé.";
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            msg += "La position GPS est indisponible.";
+                            break;
+                        case error.TIMEOUT:
+                            msg += "La demande de localisation a expiré.";
+                            break;
+                        default:
+                            msg += "Une erreur inconnue est survenue.";
+                    }
+                    
+                    // Fallback de simulation pour le test local sur ordinateur de bureau
+                    console.log("Activation du fallback de simulation GPS...");
+                    // IUC Logbessou coordinates default simulation
+                    const mockLat = 4.0612 + (Math.random() - 0.5) * 0.0002;
+                    const mockLng = 9.7348 + (Math.random() - 0.5) * 0.0002;
+                    
+                    latInput.value = mockLat.toFixed(6);
+                    lngInput.value = mockLng.toFixed(6);
+                    
+                    statusDiv.innerHTML = "GPS bloqué/indisponible. <strong>Mode simulation activé</strong> : Coordonnées de test du Campus IUC Logbessou générées.";
+                    statusDiv.style.color = "var(--warning)";
+                },
+                options
+            );
+        });
+    });
+</script>
+{% endblock %}

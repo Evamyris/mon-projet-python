@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block title %}Gestion du Geofencing - IUC Présence{% endblock %}
+
+{% block content %}
+<div style="max-width: 1000px; margin: 0 auto; padding-bottom: 3rem;">
+    
+    <!-- Header -->
+    <div style="margin-bottom: 2rem;">
+        <h1 style="font-size: 2rem;">Paramétrage du Geofencing (Salles de classe)</h1>
+        <p style="color: var(--text-secondary);">Configurez les coordonnées géographiques (GPS) précises des salles de classe de l'IUC.</p>
+    </div>
+
+    <!-- Salles List Card -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <h3 style="margin-bottom: 0.25rem;">Liste des Salles de Classe</h3>
+                <p style="color: var(--text-secondary); font-size: 0.9rem;">Salles enregistrées en base de données et leur statut GPS</p>
+            </div>
+        </div>
+
+        <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.95rem;">
+                <thead>
+                    <tr style="border-bottom: 1px solid var(--bg-card-border); color: var(--text-secondary);">
+                        <th style="padding: 0.75rem 1rem;">Nom de la Salle</th>
+                        <th style="padding: 0.75rem 1rem;">Capacité (Effectif)</th>
+                        <th style="padding: 0.75rem 1rem;">Latitude</th>
+                        <th style="padding: 0.75rem 1rem;">Longitude</th>
+                        <th style="padding: 0.75rem 1rem;">Rayon d'action (Geofence)</th>
+                        <th style="padding: 0.75rem 1rem; text-align: center;">Statut GPS</th>
+                        <th style="padding: 0.75rem 1rem; text-align: right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for salle in salles %}
+                        <tr style="border-bottom: 1px solid var(--bg-card-border); transition: var(--transition-fast);">
+                            <td style="padding: 1rem; font-weight: 600; color: var(--text-primary);">{{ salle.nom }}</td>
+                            <td style="padding: 1rem;">{{ salle.effectif|default:"-" }} places</td>
+                            <td style="padding: 1rem; font-family: monospace;">{{ salle.latitude|default_if_none:"Non configuré" }}</td>
+                            <td style="padding: 1rem; font-family: monospace;">{{ salle.longitude|default_if_none:"Non configuré" }}</td>
+                            <td style="padding: 1rem;">
+                                {% if salle.rayon_geofence %}
+                                    {{ salle.rayon_geofence }} mètres
+                                {% else %}
+                                    Non configuré
+                                {% endif %}
+                            </td>
+                            <td style="padding: 1rem; text-align: center;">
+                                {% if salle.latitude and salle.longitude %}
+                                    <span class="badge badge-success" style="font-size: 0.7rem;">Configuré</span>
+                                {% else %}
+                                    <span class="badge badge-warning" style="font-size: 0.7rem;">Incomplet</span>
+                                {% endif %}
+                            </td>
+                            <td style="padding: 1rem; text-align: right;">
+                                <a href="{% url 'admin_geofencing_edit' salle.id %}" class="btn btn-secondary" style="padding: 0.35rem 0.85rem; font-size: 0.82rem; font-family: var(--font-heading);">
+                                    Configurer GPS
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="7" style="padding: 2.5rem; text-align: center; color: var(--text-muted);">
+                                Aucune salle de classe enregistrée en base de données. Utilisez le Django Admin pour les importer.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

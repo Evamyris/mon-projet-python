@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+
+{% block title %}Analyse du Décrochage Scolaire - IUC Présence{% endblock %}
+
+{% block extra_head %}
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2.5rem;">
+    <h1 style="font-size: 2rem;">Prédiction du Décrochage & Analyses</h1>
+    <p style="color: var(--text-secondary);">
+        Analyse de l'assiduité des étudiants pour identifier et prévenir les risques d'abandon ou d'absentéisme chronique.
+    </p>
+</div>
+
+<!-- Stats widgets -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; margin-bottom: 2.5rem;">
+    
+    <!-- Total Students -->
+    <div class="card" style="padding: 1.5rem; text-align: center;">
+        <h3 style="font-size: 1rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Total Étudiants</h3>
+        <div style="font-size: 2.25rem; font-weight: 700; color: var(--text-primary);">
+            {{ total_etudiants }}
+        </div>
+    </div>
+    
+    <!-- High Risk -->
+    <div class="card" style="padding: 1.5rem; text-align: center; border-color: rgba(239, 68, 68, 0.15);">
+        <h3 style="font-size: 1rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Risque Élevé</h3>
+        <div style="font-size: 2.25rem; font-weight: 700; color: var(--danger);">
+            {{ count_eleve }}
+        </div>
+    </div>
+    
+    <!-- Moderate Risk -->
+    <div class="card" style="padding: 1.5rem; text-align: center; border-color: rgba(245, 158, 11, 0.15);">
+        <h3 style="font-size: 1rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Risque Modéré</h3>
+        <div style="font-size: 2.25rem; font-weight: 700; color: var(--warning);">
+            {{ count_modere }}
+        </div>
+    </div>
+    
+    <!-- Assiduous -->
+    <div class="card" style="padding: 1.5rem; text-align: center; border-color: rgba(16, 185, 129, 0.15);">
+        <h3 style="font-size: 1rem; color: var(--text-secondary); margin-bottom: 0.5rem;">Réguliers / Assidus</h3>
+        <div style="font-size: 2.25rem; font-weight: 700; color: var(--success);">
+            {{ count_assidu }}
+        </div>
+    </div>
+
+</div>
+
+<!-- Filters and Visualizations -->
+<div style="display: grid; grid-template-columns: 3fr 2fr; gap: 2rem; margin-bottom: 2.5rem; align-items: start;">
+    
+    <!-- Filters Card -->
+    <div class="card" style="height: 100%;">
+        <h3 style="margin-bottom: 1.25rem; font-size: 1.25rem;">Rechercher & Filtrer</h3>
+        <form method="get" action="{% url 'vue_analyse_decrochage' %}" style="display: flex; flex-direction: column; gap: 1.25rem;">
+            
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="search" class="form-label">Recherche d'étudiant</label>
+                <input type="text" name="search" id="search" class="form-control" placeholder="Nom, prénom ou matricule..." value="{{ search_query }}">
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="filiere_id" class="form-label">Filière</label>
+                    <select name="filiere_id" id="filiere_id" class="form-control">
+                        <option value="">Toutes</option>
+                        {% for f in filieres %}
+                            <option value="{{ f.id }}" {% if filiere_selectionnee == f.id %}selected{% endif %}>{{ f.nom }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="risque" class="form-label">Niveau de risque</label>
+                    <select name="risque" id="risque" class="form-control">
+                        <option value="">Tous</option>
+                        <option value="eleve" {% if risque_filtre == 'eleve' %}selected{% endif %}>Risque Élevé</option>
+                        <option value="modere" {% if risque_filtre == 'modere' %}selected{% endif %}>Risque Modéré</option>
+                        <option value="assidu" {% if risque_filtre == 'assidu' %}selected{% endif %}>Assidu</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 0.5rem;">
+                <button type="submit" class="btn btn-primary">
+                    Appliquer les filtres
+                </button>
+                <a href="{% url 'vue_analyse_decrochage' %}" class="btn btn-secondary">
+                    Réinitialiser
+                </a>
+            </div>
+        </form>
+    </div>
+    
+    <!-- Chart Card -->
+    <div class="card" style="height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+        <h3 style="margin-bottom: 1rem; font-size: 1.15rem; width: 100%; text-align: left;">Distribution des Risques</h3>
+        <div style="position: relative; width: 100%; max-width: 250px; aspect-ratio: 1;">
+            <canvas id="riskChart"></canvas>
+        </div>
+    </div>
+
+</div>
+
+<!-- List of Students at Risk -->
+<div class="card">
+    <div style="margin-bottom: 1.5rem;">
+        <h3 style="margin-bottom: 0.25rem;">Indicateurs d'Assiduité des Étudiants</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">
+            Les étudiants sont classés par ordre croissant de taux de présence.
+        </p>
+    </div>
+    
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.95rem;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--bg-card-border); color: var(--text-secondary);">
+                    <th style="padding: 0.75rem 1rem;">Matricule</th>
+                    <th style="padding: 0.75rem 1rem;">Nom complet</th>
+                    <th style="padding: 0.75rem 1rem;">Filière / Niveau</th>
+                    <th style="padding: 0.75rem 1rem; text-align: center;">Absences consécutives</th>
+                    <th style="padding: 0.75rem 1rem; text-align: center;">Taux de présence</th>
+                    <th style="padding: 0.75rem 1rem; text-align: center;">Statut / Risque</th>
+                    <th style="padding: 0.75rem 1rem; text-align: right;">Purge (RGPD)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for etudiant in etudiants %}
+                    <tr style="border-bottom: 1px solid var(--bg-card-border); transition: var(--transition-fast);">
+                        <td style="padding: 1rem;">{{ etudiant.matricule }}</td>
+                        <td style="padding: 1rem; font-weight: 500;">{{ etudiant.id.prenom }} {{ etudiant.id.nom }}</td>
+                        <td style="padding: 1rem; color: var(--text-secondary);">{{ etudiant.id_filiere.nom }} &bull; {{ etudiant.niveau }}</td>
+                        <td style="padding: 1rem; text-align: center; font-weight: 600; color: {% if etudiant.analyse.consecutive_absences >= 3 %}var(--danger){% else %}var(--text-primary){% endif %};">
+                            {{ etudiant.analyse.consecutive_absences }}
+                        </td>
+                        <td style="padding: 1rem; text-align: center;">
+                            <span style="font-weight: 700; color: {% if etudiant.analyse.taux < 70 %}var(--danger){% elif etudiant.analyse.taux < 80 %}var(--warning){% else %}var(--success){% endif %};">
+                                {{ etudiant.analyse.taux }}%
+                            </span>
+                        </td>
+                        <td style="padding: 1rem; text-align: center;">
+                            <span class="badge badge-{{ etudiant.analyse.statut_badge }}">
+                                {{ etudiant.analyse.message }}
+                            </span>
+                        </td>
+                        <td style="padding: 1rem; text-align: right;">
+                            <a href="{% url 'admin_purger_etudiant' etudiant.pk %}" class="btn btn-secondary" style="padding: 0.35rem 0.65rem; font-size: 0.8rem; border-color: var(--danger); color: var(--danger);">
+                                Purger
+                            </a>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="7" style="padding: 2.5rem; text-align: center; color: var(--text-muted);">
+                            Aucun étudiant ne correspond aux critères de recherche.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('riskChart').getContext('2d');
+        
+        const data = {
+            labels: ['Risque Élevé', 'Risque Modéré', 'Assidus / Réguliers'],
+            datasets: [{
+                data: [{{ count_eleve }}, {{ count_modere }}, {{ count_assidu }}],
+                backgroundColor: [
+                    'rgba(239, 68, 68, 0.75)',  // Danger/Red
+                    'rgba(245, 158, 11, 0.75)',  // Warning/Amber
+                    'rgba(16, 185, 129, 0.75)'   // Success/Green
+                ],
+                borderColor: [
+                    '#ef4444',
+                    '#f59e0b',
+                    '#10b981'
+                ],
+                borderWidth: 2
+            }]
+        };
+        
+        const options = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            cutout: '70%'
+        };
+        
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: data,
+            options: options
+        });
+    });
+</script>
+{% endblock %}

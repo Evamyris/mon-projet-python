@@ -1,0 +1,177 @@
+{% extends 'admin/base_site.html' %}
+{% load i18n static %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+    .import-container {
+        max-width: 800px;
+        margin: 20px 0;
+        background: #fff;
+        padding: 30px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    .dark-mode .import-container {
+        background: #232c3d;
+        border-color: #3b4c66;
+        color: #f8fafc;
+    }
+    .form-row {
+        margin-bottom: 20px;
+    }
+    .form-row label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 8px;
+    }
+    .form-row select, .form-row input[type="file"] {
+        padding: 8px;
+        width: 100%;
+        max-width: 400px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        background: #fff;
+        color: #333;
+    }
+    .dark-mode .form-row select, .dark-mode .form-row input[type="file"] {
+        background: #171c29;
+        border-color: #3b4c66;
+        color: #f8fafc;
+    }
+    .help-box {
+        margin-top: 30px;
+        padding: 15px;
+        background: #f9f9f9;
+        border-left: 4px solid #417690;
+        font-size: 0.9em;
+    }
+    .dark-mode .help-box {
+        background: #1e2633;
+        border-left-color: #10b981;
+    }
+    .help-box pre {
+        background: #eaeaea;
+        padding: 10px;
+        border-radius: 4px;
+        overflow-x: auto;
+        font-family: monospace;
+        color: #333;
+    }
+    .dark-mode .help-box pre {
+        background: #121820;
+        color: #f8fafc;
+    }
+    .btn-submit {
+        background: #417690;
+        color: #fff;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-weight: bold;
+    }
+    .btn-submit:hover {
+        background: #305c75;
+    }
+    .dark-mode .btn-submit {
+        background: #10b981;
+    }
+    .dark-mode .btn-submit:hover {
+        background: #0d9488;
+    }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label='attendance' %}">Attendance</a>
+&rsaquo; Importation CSV
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>Importation Massive de Données (CSV)</h1>
+<div class="import-container">
+    <form method="post" enctype="multipart/form-data" action="">
+        {% csrf_token %}
+        
+        <div class="form-row">
+            <label for="import_type">Type de données à importer :</label>
+            <select name="import_type" id="import_type" required>
+                <option value="" disabled selected>-- Choisir le type d'import --</option>
+                <option value="etudiant">Étudiants</option>
+                <option value="enseignant">Enseignants</option>
+                <option value="salle">Salles de classe</option>
+                <option value="cours">Cours / Matières</option>
+                <option value="seance">Emplois du temps (Séances)</option>
+            </select>
+        </div>
+        
+        <div class="form-row">
+            <label for="csv_file">Fichier CSV (.csv) :</label>
+            <input type="file" name="csv_file" id="csv_file" accept=".csv" required>
+        </div>
+        
+        <button type="submit" class="btn-submit">Importer</button>
+    </form>
+    
+    <div class="help-box">
+        <h3>Formats attendus des fichiers CSV</h3>
+        <p>Les fichiers doivent être encodés en <strong>UTF-8</strong> avec la virgule (<code>,</code>) ou le point-virgule (<code>;</code>) comme séparateur.</p>
+        
+        <div id="format-details">
+            <p>Sélectionnez un type d'import pour afficher le format exact des colonnes requis.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const importTypeSelect = document.getElementById('import_type');
+    const formatDetails = document.getElementById('format-details');
+    
+    const formats = {
+        etudiant: `
+            <strong>Colonnes requises (dans l'ordre) :</strong>
+            <pre>nom,prenom,email,numero_telephone,password,matricule,nom_filiere,niveau</pre>
+            <em>Exemple :</em>
+            <pre>Kamer,Paul,student@iuc.com,+237600000000,studentpassword,IUC26GL001,Génie Logiciel,Licence 3</pre>
+        `,
+        enseignant: `
+            <strong>Colonnes requises (dans l'ordre) :</strong>
+            <pre>nom,prenom,email,numero_telephone,password,code,specialite,grade</pre>
+            <em>Exemple :</em>
+            <pre>Dupont,Jean,prof@iuc.com,+237611111111,profpassword,ENS001,Informatique,Maitre de conférences</pre>
+        `,
+        salle: `
+            <strong>Colonnes requises (dans l'ordre) :</strong>
+            <pre>nom,latitude,longitude,effectif,rayon_geofence</pre>
+            <em>Exemple :</em>
+            <pre>Amphi 500,4.0601,9.7302,500,25.0</pre>
+        `,
+        cours: `
+            <strong>Colonnes requises (dans l'ordre) :</strong>
+            <pre>nom_filiere,nom_cours,credits,volume_horaire</pre>
+            <em>Exemple :</em>
+            <pre>Génie Logiciel,Génie Logiciel Avancé,6,60</pre>
+        `,
+        seance: `
+            <strong>Colonnes requises (dans l'ordre) :</strong>
+            <pre>nom_cours,code_enseignant,nom_salle,date,heure_debut_prevue,heure_fin_prevue</pre>
+            <em>Exemple :</em>
+            <pre>Génie Logiciel Avancé,ENS001,Salle 101,2026-06-11,08:30,10:30</pre>
+        `
+    };
+    
+    importTypeSelect.addEventListener('change', function() {
+        const type = this.value;
+        if (formats[type]) {
+            formatDetails.innerHTML = formats[type];
+        } else {
+            formatDetails.innerHTML = "<p>Sélectionnez un type d'import pour afficher le format exact.</p>";
+        }
+    });
+</script>
+{% endblock %}
