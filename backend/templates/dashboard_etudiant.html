@@ -4,13 +4,102 @@
 
 {% block extra_head %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+@keyframes fadeInModal {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes slideUpModal {
+    from { transform: translateY(24px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+@keyframes radarPulse {
+    0% { transform: scale(0.95); opacity: 0.8; }
+    100% { transform: scale(1.4); opacity: 0; }
+}
+@media (max-width: 576px) {
+    #carte-virtuelle-modal, #active-class-modal {
+        align-items: flex-start !important;
+        padding-top: 1.5rem !important;
+        overflow-y: auto;
+    }
+}
+</style>
 {% endblock %}
 
 {% block content %}
-<div style="margin-bottom: 2rem;">
-    <h1 style="font-size: 1.85rem;">Bonjour, {{ user.prenom }} {{ user.nom }}</h1>
-    <p style="color: var(--text-secondary);">Espace Personnel Étudiant &bull; {{ etudiant.matricule }} &bull; {{ etudiant.id_filiere.nom }} (Niveau {{ etudiant.niveau }})</p>
+{% if seance_active and not presence or seance_active and not presence.heure_arrivee or seance_active and presence.heure_arrivee and not presence.heure_depart %}
+<!-- Active course session detection modal -->
+<div id="active-class-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 9999; animation: fadeInModal 0.25s ease;">
+    <div style="background: var(--bg-card); border: 1px solid rgba(59, 130, 246, 0.25); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4); border-radius: var(--border-radius-md); max-width: 500px; width: 90%; padding: 2rem; position: relative; animation: slideUpModal 0.3s cubic-bezier(0.16, 1, 0.3, 1); text-align: center;">
+        
+        <!-- Animated warning radar icon -->
+        <div style="width: 65px; height: 65px; border-radius: 50%; background-color: rgba(59, 130, 246, 0.15); display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem auto; border: 1px solid rgba(59, 130, 246, 0.3); position: relative;">
+            <div style="position: absolute; width: 100%; height: 100%; border-radius: 50%; border: 1px solid var(--primary); animation: radarPulse 2s infinite ease-out; opacity: 0;"></div>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+        </div>
+
+        <h2 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--text-primary); letter-spacing: -0.01em;">Séance de cours active !</h2>
+        
+        <p style="color: var(--text-secondary); line-height: 1.6; margin-bottom: 1.75rem; font-size: 0.95rem;">
+            Le cours <strong style="color: var(--text-primary);">{{ seance_active.id_cours.nom }}</strong> est en cours de pointage dans la salle <strong style="color: var(--text-primary);">{{ seance_active.id_salle.nom }}</strong>.
+            <br>
+            <span style="font-size: 0.82rem; color: var(--text-muted); display: block; margin-top: 0.75rem; line-height: 1.45;">
+                Enseignant : <strong>Prof. {{ seance_active.id_enseignant.id.prenom }} {{ seance_active.id_enseignant.id.nom }}</strong>
+                <br>
+                Horaire prévu : {{ seance_active.heure_debut_prevue|time:"H:i" }} &agrave; {{ seance_active.heure_fin_prevue|time:"H:i" }}
+            </span>
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+            {% if not presence.heure_arrivee %}
+                <a href="{% url 'pointer_seance' %}?type=arrivee" class="btn btn-primary btn-block" style="padding: 0.8rem 1.5rem; font-size: 0.95rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; box-shadow: var(--shadow-glow);">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    Émarger mon Arrivée (Début)
+                </a>
+            {% elif not presence.heure_depart %}
+                <a href="{% url 'pointer_seance' %}?type=depart" class="btn btn-primary btn-block" style="padding: 0.8rem 1.5rem; font-size: 0.95rem; font-weight: 600; background-color: var(--secondary); border-color: var(--secondary); display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; box-shadow: 0 4px 14px rgba(20, 184, 166, 0.35);">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    Émarger mon Départ (Fin)
+                </a>
+            {% endif %}
+            
+            <button onclick="document.getElementById('active-class-modal').style.display='none'" class="btn btn-secondary btn-block" style="padding: 0.7rem 1.5rem; font-size: 0.9rem; border-color: transparent; background: transparent; color: var(--text-secondary);">
+                Plus tard
+            </button>
+        </div>
+    </div>
 </div>
+
+
+{% endif %}
+<div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+    <div>
+        <h1 style="font-size: 1.85rem; margin: 0 0 0.25rem 0;">Bonjour, {{ user.prenom }} {{ user.nom }}</h1>
+        <p style="color: var(--text-secondary); margin: 0;">Espace Personnel Étudiant &bull; {{ etudiant.matricule }} &bull; {{ etudiant.id_filiere.nom }} (Niveau {{ etudiant.niveau }})</p>
+    </div>
+    <button type="button" class="btn btn-secondary" id="btn-carte-virtuelle" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1.2rem; border-radius: var(--border-radius-sm); font-size: 0.9rem; font-weight: 600; cursor: pointer; border: 1px solid var(--bg-card-border); background-color: var(--bg-card);">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" ry="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="16" x2="13" y2="16"/></svg>
+        Ma Carte Virtuelle
+    </button>
+</div>
+
+{% if regularisables_count > 0 %}
+<div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: var(--border-radius-md); padding: 1rem 1.25rem; margin-bottom: 2rem; display: flex; gap: 0.75rem; align-items: flex-start;">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:2px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <div>
+        <strong style="color: #f59e0b; font-size: 0.95rem; display: block; margin-bottom: 0.25rem;">Émargement(s) incomplet(s) à régulariser</strong>
+        <span style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.5;">
+            Vous avez des émargements manquants (arrivée ou départ non enregistré) sur des séances clôturées. Veuillez contacter l'administration rapidement pour régulariser votre situation. 
+            Attention, vous disposez d'un délai strict de <strong>48 heures</strong> après la date de la séance. Passé ce délai, aucun pointage manuel ne sera possible.
+        </span>
+    </div>
+</div>
+{% endif %}
 
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem; margin-bottom: 3rem;">
     
@@ -114,6 +203,14 @@
                     </span>
                 </div>
             {% endif %}
+
+            {% if presence.heure_arrivee and not presence.heure_depart and seance_active.statut == 'ouvert' %}
+                <!-- Partial presence warning -->
+                <div style="margin-top: 0.6rem; padding: 0.6rem 0.85rem; border-radius: var(--border-radius-sm); background-color: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.3); display:flex; align-items:center; gap:0.5rem;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <span style="font-size: 0.8rem; color: #f59e0b; font-weight: 600;">Présence Partielle — N'oubliez pas d'émarger votre départ !</span>
+                </div>
+            {% endif %}
         {% else %}
             <!-- Disabled button -->
             <button class="btn btn-secondary btn-block" style="cursor: not-allowed; opacity: 0.5; margin-top: 1rem;" disabled>
@@ -135,7 +232,6 @@
             <h3 style="margin-bottom: 0;">Taux d'assiduité global</h3>
         </div>
         
-        <!-- Large radial circular progress indicator (simulated with modern css gradient) -->
         <div style="display: flex; align-items: center; gap: 2rem; margin-bottom: 1rem; min-height: 120px;">
             <div style="width: 100px; height: 100px; position: relative;">
                 <canvas id="studentChart"></canvas>
@@ -144,6 +240,11 @@
                 <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.25rem;">
                     Présences : <strong style="color: var(--success);">{{ presences_count }} séance{{ presences_count|pluralize }}</strong>
                 </p>
+                {% if partielles_count > 0 %}
+                <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.25rem;">
+                    Présences partielles : <strong style="color: #f59e0b;">{{ partielles_count }} séance{{ partielles_count|pluralize }}</strong>
+                </p>
+                {% endif %}
                 <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 0.25rem;">
                     Absences : <strong style="color: var(--danger);">{{ absences_count }} séance{{ absences_count|pluralize }}</strong>
                 </p>
@@ -187,10 +288,36 @@
                     <td style="padding: 1rem;">{{ hist.id_seance_cours.date|date:"d/m/Y" }}</td>
                     <td style="padding: 1rem; font-weight: 500;">{{ hist.id_seance_cours.id_cours.nom }}</td>
                     <td style="padding: 1rem;">Prof. {{ hist.id_seance_cours.id_enseignant.id.nom }}</td>
-                    <td style="padding: 1rem;">{{ hist.heure_arrivee|time:"H:i"|default:"--:--" }}</td>
-                    <td style="padding: 1rem;">{{ hist.heure_depart|time:"H:i"|default:"--:--" }}</td>
+                    <td style="padding: 1rem;">
+                        {% if hist.heure_arrivee %}
+                            {{ hist.heure_arrivee|time:"H:i" }}
+                        {% elif hist.id_seance_cours.statut == 'ferme' %}
+                            <span style="color: var(--danger); font-size: 0.85rem; font-weight: 600;">Manquant</span>
+                        {% else %}
+                            <span style="color: var(--text-muted);">--:--</span>
+                        {% endif %}
+                    </td>
+                    <td style="padding: 1rem;">
+                        {% if hist.heure_depart %}
+                            {{ hist.heure_depart|time:"H:i" }}
+                        {% elif hist.id_seance_cours.statut == 'ferme' %}
+                            <span style="color: var(--danger); font-size: 0.85rem; font-weight: 600;">Manquant</span>
+                        {% else %}
+                            <span style="color: var(--text-muted);">--:--</span>
+                        {% endif %}
+                    </td>
                     <td style="padding: 1rem; text-align: right;">
-                        {% if hist.statut == 'present' %}
+                        {% if hist.heure_arrivee and not hist.heure_depart and hist.id_seance_cours.statut == 'ferme' %}
+                            <span class="badge" style="background-color: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); display:inline-flex; align-items:center; gap:0.3rem;">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                Présence Partielle
+                            </span>
+                        {% elif not hist.heure_arrivee and hist.heure_depart and hist.id_seance_cours.statut == 'ferme' %}
+                            <span class="badge" style="background-color: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); display:inline-flex; align-items:center; gap:0.3rem;">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                                Présence Partielle
+                            </span>
+                        {% elif hist.statut == 'present' %}
                             <span class="badge badge-success">Présent</span>
                         {% elif hist.statut == 'retard' %}
                             <span class="badge badge-warning">Retard</span>
@@ -201,6 +328,16 @@
                         {% endif %}
                     </td>
                 </tr>
+                {% if hist.id_seance_cours.statut == 'ferme' and not hist.heure_arrivee or hist.id_seance_cours.statut == 'ferme' and not hist.heure_depart %}
+                <tr style="border-bottom: 1px solid var(--bg-card-border); background: rgba(245, 158, 11, 0.025);">
+                    <td colspan="6" style="padding: 0.5rem 1rem; font-size: 0.8rem; color: #f59e0b;">
+                        <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 500;">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                            Pointage incomplet (Arrivée ou Départ manquant) — Contactez l'administration pour régulariser (délai 48h max après la séance du {{ hist.id_seance_cours.date|date:"d/m/Y" }}).
+                        </span>
+                    </td>
+                </tr>
+                {% endif %}
                 {% empty %}
                 <tr>
                     <td colspan="6" style="padding: 2.5rem; text-align: center; color: var(--text-secondary);">
@@ -216,14 +353,25 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const ctx = document.getElementById('studentChart').getContext('2d');
+        const presences = {{ presences_count }};
+        const partielles = {{ partielles_count }};
+        const absences = {{ absences_count }};
+        const total = presences + partielles + absences;
+
+        const isEmpty = total === 0;
+
         new Chart(ctx, {
             type: 'doughnut',
             data: {
-                labels: ['Présences', 'Absences'],
+                labels: ['Présent', 'Partielle', 'Absent'],
                 datasets: [{
-                    data: {% if presences_count == 0 and absences_count == 0 %}[1, 0]{% else %}[{{ presences_count }}, {{ absences_count }}]{% endif %},
-                    backgroundColor: {% if presences_count == 0 and absences_count == 0 %}['rgba(148, 163, 184, 0.15)']{% else %}['rgba(16, 185, 129, 0.75)', 'rgba(239, 68, 68, 0.75)']{% endif %},
-                    borderColor: {% if presences_count == 0 and absences_count == 0 %}['#64748b']{% else %}['#10b981', '#ef4444']{% endif %},
+                    data: isEmpty ? [1, 0, 0] : [presences, partielles, absences],
+                    backgroundColor: isEmpty
+                        ? ['rgba(148, 163, 184, 0.15)']
+                        : ['rgba(16, 185, 129, 0.75)', 'rgba(245, 158, 11, 0.75)', 'rgba(239, 68, 68, 0.75)'],
+                    borderColor: isEmpty
+                        ? ['#64748b']
+                        : ['#10b981', '#f59e0b', '#ef4444'],
                     borderWidth: 2
                 }]
             },
@@ -231,11 +379,91 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { display: false }
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const labels = ['Présences', 'Partielles', 'Absences'];
+                                return ` ${labels[context.dataIndex]} : ${context.raw}`;
+                            }
+                        }
+                    }
                 },
                 cutout: '70%'
             }
         });
+    });
+</script>
+
+<!-- Modal Carte Étudiante Virtuelle -->
+<div id="carte-virtuelle-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; z-index: 9999; animation: fadeInModal 0.25s ease;">
+    <div style="background: var(--bg-card); border: 1px solid rgba(59, 130, 246, 0.25); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4); border-radius: var(--border-radius-md); max-width: 450px; width: 90%; padding: 2rem; position: relative; animation: slideUpModal 0.3s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; align-items: center;">
+        
+        <!-- Close button -->
+        <button onclick="document.getElementById('carte-virtuelle-modal').style.display='none'" style="position: absolute; top: 1rem; right: 1rem; background: transparent; border: none; color: var(--text-secondary); cursor: pointer; font-size: 1.5rem; line-height: 1;">
+            &times;
+        </button>
+
+        <h2 style="font-size: 1.35rem; font-weight: 700; margin-bottom: 1.25rem; color: var(--text-primary); text-align: center;">Carte Étudiante Virtuelle</h2>
+
+        <!-- IUC Student Card Layout (Vibrant Design) -->
+        <div style="width: 100%; max-width: 350px; background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); border-radius: 12px; padding: 1.5rem; color: white; box-shadow: 0 10px 25px rgba(59, 130, 246, 0.25); position: relative; overflow: hidden; margin-bottom: 1.5rem; text-align: left;">
+            <!-- Background glow decoration -->
+            <div style="position: absolute; top: -50px; right: -50px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,0.08); filter: blur(20px);"></div>
+            <div style="position: absolute; bottom: -30px; left: -30px; width: 100px; height: 100px; border-radius: 50%; background: rgba(0,0,0,0.15); filter: blur(15px);"></div>
+            
+            <!-- IUC Header -->
+            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 0.75rem; margin-bottom: 1rem;">
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div style="width: 28px; height: 28px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #1e3a8a; font-size: 0.75rem;">IUC</div>
+                    <span style="font-weight: 700; font-size: 0.85rem; letter-spacing: 0.05em; text-transform: uppercase;">Institut Universitaire de la Côte</span>
+                </div>
+            </div>
+
+            <!-- Student details & QR code container -->
+            <div style="display: flex; align-items: center; gap: 1rem; position: relative; z-index: 1;">
+                <!-- Left side: details -->
+                <div style="flex: 1;">
+                    <div style="font-size: 0.7rem; text-transform: uppercase; color: rgba(255,255,255,0.6); margin-bottom: 0.1rem;">Nom</div>
+                    <div style="font-weight: 700; font-size: 0.95rem; margin-bottom: 0.5rem; line-height: 1.2;">{{ user.prenom }} {{ user.nom }}</div>
+                    
+                    <div style="font-size: 0.7rem; text-transform: uppercase; color: rgba(255,255,255,0.6); margin-bottom: 0.1rem;">Filière</div>
+                    <div style="font-weight: 600; font-size: 0.8rem; margin-bottom: 0.5rem;">{{ etudiant.id_filiere.nom }}</div>
+
+                    <div style="font-size: 0.7rem; text-transform: uppercase; color: rgba(255,255,255,0.6); margin-bottom: 0.1rem;">Matricule</div>
+                    <div style="font-weight: 700; font-size: 0.9rem; font-family: monospace; letter-spacing: 0.05em; background: rgba(0,0,0,0.2); padding: 0.15rem 0.4rem; border-radius: 4px; display: inline-block;">{{ etudiant.matricule }}</div>
+                </div>
+
+                <!-- Right side: QR Code -->
+                <div style="background: white; padding: 0.5rem; border-radius: 8px; flex-shrink: 0; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data={{ card_qr_url|urlencode }}" alt="QR Code" style="display: block; width: 100px; height: 100px;">
+                </div>
+            </div>
+            
+            <div style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 0.5rem; font-size: 0.65rem; color: rgba(255,255,255,0.5); text-align: center; font-style: italic;">
+                CARTE ÉTUDIANTE VIRTUELLE - SUIVI DES ASSIDUITÉS
+            </div>
+        </div>
+
+        <p style="font-size: 0.85rem; color: var(--text-secondary); text-align: center; line-height: 1.5; margin-bottom: 1.25rem;">
+            Présentez ce code QR au scanner ou utilisez-le pour tester le scan sur d'autres appareils.
+        </p>
+
+        <button onclick="document.getElementById('carte-virtuelle-modal').style.display='none'" class="btn btn-secondary" style="width: 100%; padding: 0.7rem 1.5rem;">
+            Fermer
+        </button>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const btnCarte = document.getElementById('btn-carte-virtuelle');
+        const modalCarte = document.getElementById('carte-virtuelle-modal');
+        if (btnCarte && modalCarte) {
+            btnCarte.addEventListener('click', function() {
+                modalCarte.style.display = 'flex';
+            });
+        }
     });
 </script>
 {% endblock %}

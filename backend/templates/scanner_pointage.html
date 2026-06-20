@@ -23,41 +23,178 @@
                 Émargement de Départ (Fin)
             {% endif %}
         </h1>
-        <p style="color: var(--text-secondary);">Présentez le QR Code de votre carte d'étudiant physique devant la caméra.</p>
+        <p style="color: var(--text-secondary);">Choisissez votre méthode d'émargement ci-dessous.</p>
     </div>
 
-    <!-- Active Scanner Card -->
-    <div class="card" style="text-align: center; margin-bottom: 2rem;">
-        <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-bottom: 1.5rem; color: var(--primary);">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="animate-pulse"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            <h3 style="margin-bottom: 0;">Scanner de Carte Étudiante</h3>
-        </div>
-
-        <!-- Scanner Viewport -->
-        <div style="position: relative; width: 100%; aspect-ratio: 1; max-width: 320px; margin: 0 auto 1.5rem auto; background-color: #000; border-radius: var(--border-radius-sm); overflow: hidden; border: 1px solid var(--bg-card-border);">
-            <div id="reader" style="width: 100%; height: 100%;"></div>
-        </div>
-
-        <div id="scanner-status" style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">
-            En attente d'autorisation caméra... (Autorisez l'accès pour scanner votre carte)
+    {% if type_pointage == 'depart' %}
+    <!-- Bannière fenêtre de départ -->
+    <div id="depart-status-banner" style="
+        border-radius: var(--border-radius-md);
+        padding: 1rem 1.25rem;
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        border: 1px solid;
+        {% if depart_autorise %}
+            background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.4); color: var(--success);
+        {% else %}
+            background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.4); color: var(--warning);
+        {% endif %}
+    ">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:2px;">
+            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+        </svg>
+        <div>
+            {% if depart_autorise %}
+                <strong>Émargement de départ ouvert</strong><br>
+                <span style="font-size:0.85rem; opacity:0.85;">
+                    La fenêtre de fin est ouverte. Le cours se termine à <strong>{{ heure_fin_prevue }}</strong>.
+                </span>
+            {% else %}
+                <strong>Émargement de départ pas encore disponible</strong><br>
+                <span style="font-size:0.85rem; opacity:0.85;">
+                    Disponible à partir de <strong>{{ heure_ouverture_depart }}</strong>
+                    (20 min avant la fin du cours à <strong>{{ heure_fin_prevue }}</strong>).
+                    Temps restant : <strong id="countdown-display">--:--</strong>
+                </span>
+            {% endif %}
         </div>
     </div>
+    {% endif %}
 
-    <!-- PC Simulation Bypasser Card -->
-    <div class="card" style="border-color: rgba(245, 158, 11, 0.2); background: rgba(245, 158, 11, 0.02);">
-        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; color: var(--warning);">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            <h3 style="margin-bottom: 0; font-size: 1.1rem;">Alternative de Test (Sur Ordinateur)</h3>
-        </div>
-        <p style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.4; margin-bottom: 1.25rem;">
-            Puisque vous testez sur PC, vous pouvez contourner la caméra et le GPS physique. Le système simulera le scan de votre carte d'étudiant et injectera des coordonnées GPS valides situées sur le campus de l'IUC Logbessou.
+    <!-- === GUIDE : Sélecteur nombre d'appareils === -->
+    <div style="background: linear-gradient(135deg, rgba(59,130,246,0.07) 0%, rgba(20,184,166,0.07) 100%); border: 1px solid rgba(59,130,246,0.18); border-radius: var(--border-radius-md); padding: 1.1rem 1.25rem; margin-bottom: 1.5rem;">
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem; font-weight: 600;">
+            📱 Combien d'appareils avez-vous ?
         </p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;">
+            <button type="button" id="btn-mode-solo" onclick="setMode('solo')"
+                style="padding: 0.75rem 0.5rem; border-radius: var(--border-radius-sm); border: 2px solid var(--primary); background: var(--primary); color: #fff; font-size: 0.85rem; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; transition: all 0.2s;">
+                <span style="font-size: 1.4rem;">📱</span>
+                <span>1 seul appareil</span>
+                <span style="font-size: 0.7rem; opacity: 0.85; font-weight: 400;">J'émargerai moi-même</span>
+            </button>
+            <button type="button" id="btn-mode-duo" onclick="setMode('duo')"
+                style="padding: 0.75rem 0.5rem; border-radius: var(--border-radius-sm); border: 2px solid var(--bg-card-border); background: var(--bg-card); color: var(--text-secondary); font-size: 0.85rem; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.3rem; transition: all 0.2s;">
+                <span style="font-size: 1.4rem;">📱+📷</span>
+                <span>2 appareils</span>
+                <span style="font-size: 0.7rem; opacity: 0.85; font-weight: 400;">Scanner ma carte / QR</span>
+            </button>
+        </div>
+    </div>
 
-        <!-- Dynamic Simulation Button -->
-        <button type="button" class="btn btn-secondary btn-block" id="btn-simulate-pointage" style="border-color: var(--warning); color: var(--warning); padding: 0.65rem 1.2rem; font-size: 0.9rem;">
-            Simuler l'Émargement (IUC Logbessou)
-        </button>
-        <div id="simulation-status" style="margin-top: 0.75rem; font-size: 0.8rem; font-weight: 600; color: var(--success); display: none;"></div>
+    <!-- === MODE SOLO (1 appareil) === -->
+    <div id="panel-solo">
+
+        <!-- Explication courte -->
+        <div style="background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.25); border-radius: var(--border-radius-sm); padding: 0.75rem 1rem; margin-bottom: 1.25rem; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; display: flex; gap: 0.65rem; align-items: flex-start;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span>Avec un seul téléphone, vous ne pouvez pas scanner votre propre écran. Utilisez le bouton <strong style="color:var(--text-primary);">Émarger maintenant</strong> : votre matricule et votre position GPS seront envoyés automatiquement.</span>
+        </div>
+
+        <!-- Bouton principal émargement rapide -->
+        <div class="card" style="border-color: rgba(16,185,129,0.4); background: rgba(16,185,129,0.04); margin-bottom: 1.25rem;">
+            <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; color: var(--success);">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                <h3 style="margin-bottom: 0; font-size: 1rem;">Émargement en un tap</h3>
+                <span style="margin-left: auto; background: var(--success); color: #fff; font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 20px;">RECOMMANDÉ</span>
+            </div>
+            <p style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.4; margin-bottom: 1.1rem;">
+                Matricule : <strong style="font-family:monospace; color:var(--text-primary);">{{ etudiant.matricule }}</strong> — votre position GPS sera capturée automatiquement.
+            </p>
+            <button type="button" class="btn btn-block" id="btn-simulate-pointage"
+                style="background: var(--success); color: #fff; padding: 1rem 1.2rem; font-size: 1.05rem; font-weight: 700; border-radius: var(--border-radius-sm); box-shadow: 0 5px 18px rgba(16,185,129,0.35); transition: opacity 0.3s, filter 0.3s; letter-spacing: 0.01em; display: flex; align-items: center; justify-content: center; gap: 0.6rem;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                Émarger maintenant
+            </button>
+            <div id="simulation-status" style="margin-top: 0.75rem; font-size: 0.85rem; font-weight: 600; color: var(--success); display: none; text-align: center;"></div>
+        </div>
+
+        <!-- Alternative : Afficher QR Code plein écran pour qu'un enseignant le scanne -->
+        <details style="margin-bottom: 1rem;">
+            <summary style="cursor: pointer; padding: 0.85rem 1.1rem; background: var(--bg-card); border: 1px solid var(--bg-card-border); border-radius: var(--border-radius-sm); list-style: none; display: flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); font-size: 0.85rem; font-weight: 500;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                Montrer mon QR Code à l'enseignant pour qu'il me scanne
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div style="background: var(--bg-card); border: 1px solid var(--bg-card-border); border-top: none; border-bottom-left-radius: var(--border-radius-sm); border-bottom-right-radius: var(--border-radius-sm); padding: 1.25rem; text-align: center;">
+                <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 1rem; line-height: 1.5;">
+                    Présentez ce QR code à votre enseignant ou à un camarade pour qu'il le scanne avec son téléphone.
+                </p>
+                <div style="background: white; display: inline-block; padding: 1rem; border-radius: var(--border-radius-sm); box-shadow: 0 4px 14px rgba(0,0,0,0.08); margin-bottom: 0.75rem;">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data={{ card_qr_url|urlencode }}"
+                         alt="QR Code Matricule"
+                         style="display: block; width: 180px; height: 180px;">
+                </div>
+                <p style="font-size: 0.75rem; color: var(--text-muted); font-family: monospace; letter-spacing: 0.05em;">{{ etudiant.matricule }}</p>
+                <!-- Bouton plein écran QR code -->
+                <button type="button" onclick="afficherQRPleinEcran()"
+                    style="margin-top: 0.6rem; padding: 0.55rem 1.1rem; background: transparent; border: 1px solid var(--bg-card-border); border-radius: var(--border-radius-sm); color: var(--text-secondary); font-size: 0.8rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                    Agrandir en plein écran
+                </button>
+            </div>
+        </details>
+
+    </div>
+
+    <!-- === MODE DUO (2 appareils) === -->
+    <div id="panel-duo" style="display:none;">
+
+        <!-- Explication -->
+        <div style="background: rgba(59,130,246,0.06); border: 1px solid rgba(59,130,246,0.2); border-radius: var(--border-radius-sm); padding: 0.75rem 1rem; margin-bottom: 1.25rem; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; display: flex; gap: 0.65rem; align-items: flex-start;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:1px;"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span>Utilisez la caméra de cet appareil pour scanner le QR Code affiché sur un autre écran (votre carte physique IUC ou l'écran d'un camarade).</span>
+        </div>
+
+        <!-- Scanner QR Code -->
+        <div class="card" style="border-color: rgba(59,130,246,0.25); margin-bottom: 1.25rem;">
+            <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; color: var(--primary);">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                <h3 style="margin-bottom: 0; font-size: 1rem;">Scanner un QR Code</h3>
+            </div>
+            <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 1.1rem;">
+                Pointez la caméra vers le QR Code de votre carte physique IUC ou vers le QR Code d'un camarade affiché sur son écran.
+            </p>
+            <div id="reader" style="width: 100%; max-width: 450px; margin: 0 auto 1rem auto; border-radius: var(--border-radius-sm); overflow: hidden; border: 1px solid var(--bg-card-border);"></div>
+            <div id="scanner-status" style="font-size: 0.85rem; color: var(--text-secondary); text-align: center;">
+                En attente d'autorisation caméra…
+            </div>
+        </div>
+
+        <!-- Saisie manuelle (fallback) -->
+        <details style="margin-bottom: 1rem;">
+            <summary style="cursor: pointer; padding: 0.85rem 1.1rem; background: var(--bg-card); border: 1px solid var(--bg-card-border); border-radius: var(--border-radius-sm); list-style: none; display: flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); font-size: 0.85rem; font-weight: 500;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                Le scanner ne fonctionne pas ? Saisir manuellement
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:auto;"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div style="background: var(--bg-card); border: 1px solid var(--bg-card-border); border-top: none; border-bottom-left-radius: var(--border-radius-sm); border-bottom-right-radius: var(--border-radius-sm); padding: 1.1rem;">
+                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                    <input type="text" id="input-matricule-manuel" class="form-control"
+                        placeholder="Ex: IUC26GL001"
+                        value="{{ etudiant.matricule }}"
+                        style="flex: 1; min-width: 140px; font-size: 0.9rem; font-family: monospace; letter-spacing: 0.05em;">
+                    <button type="button" id="btn-submit-manuel" class="btn btn-primary" style="padding: 0.65rem 1.1rem;">
+                        Valider
+                    </button>
+                </div>
+                <div id="manuel-status" style="margin-top: 0.5rem; font-size: 0.8rem; display: none;"></div>
+            </div>
+        </details>
+
+    </div>
+
+    <!-- Modal plein écran QR Code -->
+    <div id="qr-fullscreen-modal" onclick="this.style.display='none'" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.92); z-index:99999; align-items:center; justify-content:center; flex-direction:column; gap:1.25rem; cursor:pointer;">
+        <p style="color:rgba(255,255,255,0.5); font-size:0.8rem; text-align:center;">Appuyez n'importe où pour fermer</p>
+        <div style="background:white; padding:1.5rem; border-radius:12px;">
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=260x260&data={{ card_qr_url|urlencode }}"
+                 alt="QR Code Matricule"
+                 style="display:block; width:260px; height:260px;">
+        </div>
+        <p style="color:white; font-size:1.1rem; font-family:monospace; font-weight:700; letter-spacing:0.08em;">{{ etudiant.matricule }}</p>
     </div>
 
     <!-- Hidden Submit Form -->
@@ -71,133 +208,347 @@
 
 <!-- Scanner Script -->
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const readerDiv = document.getElementById('reader');
-        const statusDiv = document.getElementById('scanner-status');
-        const form = document.getElementById('pointage-form');
-        const tokenInput = document.getElementById('form-token');
-        const latInput = document.getElementById('form-latitude');
-        const lngInput = document.getElementById('form-longitude');
+// Toggle solo/duo modes for 1 vs 2 devices
+function setMode(mode) {
+    const btnSolo = document.getElementById('btn-mode-solo');
+    const btnDuo = document.getElementById('btn-mode-duo');
+    const panelSolo = document.getElementById('panel-solo');
+    const panelDuo = document.getElementById('panel-duo');
+    
+    if (mode === 'solo') {
+        panelSolo.style.display = 'block';
+        panelDuo.style.display = 'none';
+        
+        // Active solo style
+        btnSolo.style.border = '2px solid var(--primary)';
+        btnSolo.style.background = 'var(--primary)';
+        btnSolo.style.color = '#fff';
+        
+        // Inactive duo style
+        btnDuo.style.border = '2px solid var(--bg-card-border)';
+        btnDuo.style.background = 'var(--bg-card)';
+        btnDuo.style.color = 'var(--text-secondary)';
+    } else {
+        panelSolo.style.display = 'none';
+        panelDuo.style.display = 'block';
+        
+        // Active duo style
+        btnDuo.style.border = '2px solid var(--primary)';
+        btnDuo.style.background = 'var(--primary)';
+        btnDuo.style.color = '#fff';
+        
+        // Inactive solo style
+        btnSolo.style.border = '2px solid var(--bg-card-border)';
+        btnSolo.style.background = 'var(--bg-card)';
+        btnSolo.style.color = 'var(--text-secondary)';
+    }
+}
 
-        const btnSimulate = document.getElementById('btn-simulate-pointage');
-        const simStatusDiv = document.getElementById('simulation-status');
+// Show QR code in full screen
+function afficherQRPleinEcran() {
+    const modal = document.getElementById('qr-fullscreen-modal');
+    if (modal) {
+        modal.style.display = 'flex';
+    }
+}
 
-        let html5QrcodeScanner = null;
-        let isProcessing = false;
+document.addEventListener('DOMContentLoaded', function() {
+    const readerDiv = document.getElementById('reader');
+    const statusDiv = document.getElementById('scanner-status');
+    const form = document.getElementById('pointage-form');
+    const tokenInput = document.getElementById('form-token');
+    const latInput = document.getElementById('form-latitude');
+    const lngInput = document.getElementById('form-longitude');
 
-        // 1. Initialiser le Scanner de code QR
-        if (typeof Html5Qrcode !== 'undefined') {
-            html5QrcodeScanner = new Html5QrcodeScanner(
-                "reader", 
-                { fps: 10, qrbox: { width: 250, height: 250 } },
-                /* verbose= */ false
-            );
-            
-            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
-            statusDiv.innerText = "Scanner actif. Scannez le QR Code de votre carte d'étudiant.";
-        } else {
-            statusDiv.innerText = "Erreur : Bibliothèque de scan QR introuvable.";
-            statusDiv.style.color = "var(--danger)";
-        }
+    const btnSimulate = document.getElementById('btn-simulate-pointage');
+    const simStatusDiv = document.getElementById('simulation-status');
+    const btnManuel = document.getElementById('btn-submit-manuel');
+    const inputManuel = document.getElementById('input-matricule-manuel');
+    const manuelStatus = document.getElementById('manuel-status');
 
-        function onScanSuccess(decodedText, decodedResult) {
-            if (isProcessing) return;
-            isProcessing = true;
-            statusDiv.innerText = "Code QR détecté ! Récupération de votre position GPS...";
-            statusDiv.style.color = "var(--success)";
+    let html5QrcodeScanner = null;
+    let isProcessing = false;
 
-            // Suspendre le scanner
-            if (html5QrcodeScanner) {
-                html5QrcodeScanner.clear();
+    // =============================================
+    // GESTION DE LA FENÊTRE DE DÉPART
+    // =============================================
+    const TYPE_POINTAGE = "{{ type_pointage }}";
+    const DEPART_AUTORISE_INITIAL = {{ depart_autorise|yesno:"true,false" }};
+    const HEURE_OUVERTURE_STR = "{{ heure_ouverture_depart|default:'' }}";
+    const HEURE_FIN_STR = "{{ heure_fin_prevue|default:'' }}";
+
+    let departAutorise = DEPART_AUTORISE_INITIAL;
+
+    function parseHeureAujourdhui(heureStr) {
+        if (!heureStr) return null;
+        const [h, m] = heureStr.split(':').map(Number);
+        const dt = new Date();
+        dt.setHours(h, m, 0, 0);
+        return dt;
+    }
+
+    function setButtonsDisabled(disabled) {
+        const motif = disabled
+            ? `Disponible à partir de ${HEURE_OUVERTURE_STR}`
+            : '';
+
+        // Bouton simulation
+        btnSimulate.disabled = disabled;
+        btnSimulate.title = motif;
+        btnSimulate.style.opacity = disabled ? '0.45' : '1';
+        btnSimulate.style.cursor = disabled ? 'not-allowed' : 'pointer';
+        btnSimulate.style.filter = disabled ? 'grayscale(60%)' : 'none';
+        btnSimulate.style.pointerEvents = disabled ? 'none' : 'auto';
+
+        // Bouton manuel
+        btnManuel.disabled = disabled;
+        btnManuel.title = motif;
+        btnManuel.style.opacity = disabled ? '0.45' : '1';
+        btnManuel.style.cursor = disabled ? 'not-allowed' : 'pointer';
+
+        // Input manuel
+        inputManuel.disabled = disabled;
+    }
+
+    function updateCountdown() {
+        const ouvreA = parseHeureAujourdhui(HEURE_OUVERTURE_STR);
+        if (!ouvreA) return;
+
+        const maintenant = new Date();
+        const diffMs = ouvreA - maintenant;
+
+        if (diffMs <= 0) {
+            // Heure atteinte : débloquer
+            if (!departAutorise) {
+                departAutorise = true;
+                setButtonsDisabled(false);
+
+                // Mettre à jour la bannière
+                const banner = document.getElementById('depart-status-banner');
+                if (banner) {
+                    banner.style.background = 'rgba(16,185,129,0.08)';
+                    banner.style.borderColor = 'rgba(16,185,129,0.4)';
+                    banner.style.color = 'var(--success)';
+                    banner.innerHTML = `
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:2px;">
+                            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                        <div>
+                            <strong>Émargement de départ ouvert !</strong><br>
+                            <span style="font-size:0.85rem; opacity:0.85;">
+                                La fenêtre de fin est ouverte. Le cours se termine à <strong>${HEURE_FIN_STR}</strong>.
+                            </span>
+                        </div>`;
+                }
             }
-
-            // Récupérer la géolocalisation
-            recupererGPSEtSoumettre(decodedText);
+            return; // Arrêter le countdown
         }
 
-        function onScanFailure(error) {
-            // Échec silencieux pour éviter les spams de logs dans la console
+        // Afficher le compte à rebours
+        const totalSec = Math.ceil(diffMs / 1000);
+        const minutes = Math.floor(totalSec / 60);
+        const secondes = totalSec % 60;
+        const countdownEl = document.getElementById('countdown-display');
+        if (countdownEl) {
+            countdownEl.textContent = `${String(minutes).padStart(2,'0')}:${String(secondes).padStart(2,'0')}`;
         }
 
-        // 2. Récupérer la position GPS et valider
-        function recupererGPSEtSoumettre(token) {
-            if (!navigator.geolocation) {
-                soumettreOffline(token, null, null);
-                return;
-            }
+        setTimeout(updateCountdown, 1000);
+    }
 
-            navigator.geolocation.getCurrentPosition(
-                function(position) {
-                    const lat = position.coords.latitude;
-                    const lng = position.coords.longitude;
-                    
-                    soumettrePointage(token, lat, lng);
+    // Appliquer l'état initial si mode départ
+    if (TYPE_POINTAGE === 'depart') {
+        if (!departAutorise && HEURE_OUVERTURE_STR) {
+            setButtonsDisabled(true);
+            updateCountdown();
+        }
+    }
+
+    // =============================================
+    // 1. Initialiser le Scanner de code QR
+    // =============================================
+    if (typeof Html5Qrcode !== 'undefined') {
+        // Définir les formats supportés de manière sécurisée (uniquement QR Code pour de meilleures performances)
+        const formats = typeof Html5QrcodeSupportedFormats !== 'undefined' 
+            ? [Html5QrcodeSupportedFormats.QR_CODE] 
+            : [];
+        // Limiter le scan à la caméra pour éviter le sélecteur de fichier si non désiré
+        const scanTypes = typeof Html5QrcodeScanType !== 'undefined'
+            ? [Html5QrcodeScanType.SCAN_TYPE_CAMERA]
+            : [];
+
+        html5QrcodeScanner = new Html5QrcodeScanner(
+            "reader", 
+            { 
+                fps: 20, // Plus d'images par seconde = détection beaucoup plus rapide (passé de 10 à 20)
+                qrbox: function(viewfinderWidth, viewfinderHeight) {
+                    let minEdgePercentage = 0.8; // Zone de détection plus large (80% au lieu de 70%) pour faciliter le cadrage
+                    let minEdgeSize = Math.min(viewfinderWidth, viewfinderHeight);
+                    let qrboxSize = Math.floor(minEdgeSize * minEdgePercentage);
+                    return {
+                        width: qrboxSize,
+                        height: qrboxSize
+                    };
                 },
-                function(error) {
-                    console.warn("Échec GPS, passage en mode hors-ligne/simulation :", error);
-                    // Si on refuse le GPS ou si inexistant, on soumet avec coordonnées vides
-                    // Le backend gérera le bypass si configuré, ou renverra une erreur
-                    soumettrePointage(token, null, null);
+                videoConstraints: {
+                    facingMode: "environment" // Caméra arrière
                 },
-                { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
-            );
+                rememberLastUsedCamera: true, // Mémoriser la caméra pour un démarrage plus rapide
+                supportedScanTypes: scanTypes,
+                formatsToSupport: formats,
+                experimentalFeatures: {
+                    useBarCodeDetectorIfSupported: true // Détecteur matériel natif du navigateur si dispo (très rapide)
+                }
+            },
+            /* verbose= */ false
+        );
+        
+        html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+        statusDiv.innerText = "Scanner actif. Scannez le QR Code de votre carte d'étudiant.";
+    } else {
+        statusDiv.innerText = "Erreur : Bibliothèque de scan QR introuvable.";
+        statusDiv.style.color = "var(--danger)";
+    }
+
+    function onScanSuccess(decodedText, decodedResult) {
+        if (isProcessing) return;
+        // Bloquer si départ non autorisé
+        if (TYPE_POINTAGE === 'depart' && !departAutorise) {
+            statusDiv.innerText = `⏳ Émargement de départ disponible à partir de ${HEURE_OUVERTURE_STR}.`;
+            statusDiv.style.color = "var(--warning)";
+            return;
+        }
+        isProcessing = true;
+        statusDiv.innerText = "Code QR détecté ! Récupération de votre position GPS...";
+        statusDiv.style.color = "var(--success)";
+
+        // Lancer immédiatement la récupération GPS et la soumission
+        recupererGPSEtSoumettre(decodedText);
+
+        // Arrêter le scanner de manière asynchrone et sécurisée pour éviter tout plantage du script
+        if (html5QrcodeScanner) {
+            setTimeout(function() {
+                try {
+                    html5QrcodeScanner.clear().catch(err => {
+                        console.warn("Échec de la fermeture du scanner (promesse) :", err);
+                    });
+                } catch (e) {
+                    console.warn("Échec de la fermeture du scanner (synchrone) :", e);
+                }
+            }, 50);
+        }
+    }
+
+    function onScanFailure(error) {
+        // Échec silencieux
+    }
+
+    // =============================================
+    // 2. Récupérer la position GPS et valider
+    // =============================================
+    function recupererGPSEtSoumettre(token) {
+        if (!navigator.geolocation) {
+            soumettreOffline(token, null, null);
+            return;
         }
 
-        // 3. Soumettre le pointage (gère le mode hors-ligne)
-        function soumettrePointage(token, lat, lng) {
-            // Vérifier la connexion réseau
-            if (!navigator.onLine) {
-                soumettreOffline(token, lat, lng);
-                return;
-            }
+        navigator.geolocation.getCurrentPosition(
+            function(position) {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                soumettrePointage(token, lat, lng);
+            },
+            function(error) {
+                console.warn("Échec GPS :", error);
+                soumettrePointage(token, null, null);
+            },
+            { enableHighAccuracy: true, timeout: 6000, maximumAge: 0 }
+        );
+    }
 
-            // Soumission standard
-            tokenInput.value = token;
-            latInput.value = lat || '';
-            lngInput.value = lng || '';
-            
-            statusDiv.innerText = "Transmission de la présence au serveur...";
-            form.submit();
+    // =============================================
+    // 3. Soumettre le pointage
+    // =============================================
+    function soumettrePointage(token, lat, lng) {
+        if (!navigator.onLine) {
+            soumettreOffline(token, lat, lng);
+            return;
         }
 
-        // 4. Gestion du mode hors-ligne
-        function soumettreOffline(token, lat, lng) {
+        tokenInput.value = token;
+        latInput.value = lat || '';
+        lngInput.value = lng || '';
+        
+        if (statusDiv) statusDiv.innerText = "Transmission de la présence au serveur...";
+        form.submit();
+    }
+
+    // =============================================
+    // 4. Gestion du mode hors-ligne
+    // =============================================
+    function soumettreOffline(token, lat, lng) {
+        if (statusDiv) {
             statusDiv.innerHTML = "🔴 Réseau indisponible. <strong>Présence enregistrée localement</strong>.";
             statusDiv.style.color = "var(--warning)";
-
-            // Enregistrer dans le cache local (localStorage)
-            const offlineQueue = JSON.parse(localStorage.getItem('pointage_offline_queue') || '[]');
-            offlineQueue.push({
-                token: token,
-                latitude: lat,
-                longitude: lng,
-                type: "{{ type_pointage }}",
-                timestamp: new Date().toISOString()
-            });
-            localStorage.setItem('pointage_offline_queue', JSON.stringify(offlineQueue));
-
-            alert("Connexion internet perdue. Votre présence a été enregistrée sur votre téléphone et sera synchronisée dès le retour du réseau.");
-            
-            // Rediriger vers le tableau de bord
-            window.location.href = "{% url 'dashboard_etudiant' %}";
         }
 
-        // 5. Logique de simulation pour le test PC
-        btnSimulate.addEventListener('click', function() {
-            simStatusDiv.innerText = "Simulation en cours...";
-            simStatusDiv.style.display = "block";
-
-            // Coordonnées fictives dans le rayon de l'IUC Logbessou (Lat: 4.0612, Lng: 9.7348)
-            const mockLat = 4.0612 + (Math.random() - 0.5) * 0.0001;
-            const mockLng = 9.7348 + (Math.random() - 0.5) * 0.0001;
-            const studentMatricule = "{{ etudiant.matricule }}";
-
-            simStatusDiv.innerText = "Carte d'étudiant scannée (Simulé). Envoi de l'émargement...";
-            
-            setTimeout(() => {
-                soumettrePointage(studentMatricule, mockLat, mockLng);
-            }, 800);
+        const offlineQueue = JSON.parse(localStorage.getItem('pointage_offline_queue') || '[]');
+        offlineQueue.push({
+            token: token,
+            latitude: lat,
+            longitude: lng,
+            type: "{{ type_pointage }}",
+            timestamp: new Date().toISOString()
         });
+        localStorage.setItem('pointage_offline_queue', JSON.stringify(offlineQueue));
+
+        alert("Connexion internet perdue. Votre présence a été enregistrée sur votre téléphone et sera synchronisée dès le retour du réseau.");
+        window.location.href = "{% url 'dashboard_etudiant' %}";
+    }
+
+    // =============================================
+    // 5. Bouton simulation
+    // =============================================
+    btnSimulate.addEventListener('click', function() {
+        if (TYPE_POINTAGE === 'depart' && !departAutorise) return;
+
+        simStatusDiv.innerText = "Simulation en cours...";
+        simStatusDiv.style.display = "block";
+        btnSimulate.disabled = true;
+        btnSimulate.style.opacity = "0.7";
+
+        // Coordonnées fictives dans le rayon de l'IUC Logbessou (Lat: 4.0612, Lng: 9.7348)
+        const mockLat = 4.0612 + (Math.random() - 0.5) * 0.0001;
+        const mockLng = 9.7348 + (Math.random() - 0.5) * 0.0001;
+        const studentMatricule = "{{ etudiant.matricule }}";
+
+        simStatusDiv.innerText = "Matricule et GPS simulés. Envoi de l'émargement...";
+        
+        setTimeout(() => {
+            soumettrePointage(studentMatricule, mockLat, mockLng);
+        }, 800);
     });
+
+    // =============================================
+    // 6. Saisie manuelle du matricule
+    // =============================================
+    btnManuel.addEventListener('click', function() {
+        if (TYPE_POINTAGE === 'depart' && !departAutorise) return;
+
+        const matricule = inputManuel.value.trim();
+        if (!matricule) {
+            manuelStatus.innerText = "Veuillez saisir votre matricule.";
+            manuelStatus.style.color = "var(--danger)";
+            manuelStatus.style.display = "block";
+            return;
+        }
+        manuelStatus.innerText = "Récupération de votre position GPS...";
+        manuelStatus.style.color = "var(--text-secondary)";
+        manuelStatus.style.display = "block";
+        btnManuel.disabled = true;
+
+        recupererGPSEtSoumettre(matricule);
+    });
+});
 </script>
 {% endblock %}

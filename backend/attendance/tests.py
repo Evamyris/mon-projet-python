@@ -340,4 +340,251 @@ class StudentCardPointageTestCase(TestCase):
         self.assertEqual(JournalAudit.objects.filter(action='FRAUDE_GPS').count(), 1)
         self.assertEqual(Alerte.objects.filter(id_etudiant=self.etudiant, id_seance_cours=self.seance).count(), 1)
 
+    def test_pointage_arrivee_with_url_token_link(self):
+        # Prepare request using a URL token link containing the student's matricule
+        request = self.factory.post(
+            reverse('pointer_seance') + '?type=arrivee',
+            {
+                'token': 'https://iuc.cm/student/IUC26PNT01',
+                'latitude': '4.0612',
+                'longitude': '9.7348'
+            }
+        )
+        request.user = self.student_user
+        
+        # Mock session & messages
+        from django.contrib.sessions.middleware import SessionMiddleware
+        middleware = SessionMiddleware(lambda r: None)
+        middleware.process_request(request)
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        setattr(request, '_messages', FallbackStorage(request))
+        
+        # Call views
+        from .views import pointer_seance
+        response = pointer_seance(request)
+        self.assertEqual(response.status_code, 302)
+        
+        # Check DB presence record is successfully created
+        presence = Presence.objects.get(id_etudiant=self.etudiant, id_seance_cours=self.seance)
+        self.assertIsNotNone(presence.heure_arrivee)
+        self.assertEqual(presence.statut, 'present')
+
+
+class SmartParserTestCase(TestCase):
+    def test_extraire_matricule_intelligent(self):
+        from .views import extraire_matricule_intelligent
+        
+        # 1. Raw matricule
+        self.assertEqual(extraire_matricule_intelligent("IUC26GL001"), "IUC26GL001")
+        self.assertEqual(extraire_matricule_intelligent("iuc26gl001"), "IUC26GL001")
+        
+        # 2. URL query parameters
+        self.assertEqual(extraire_matricule_intelligent("https://iuc.cm/scan?matricule=IUC26GL001"), "IUC26GL001")
+        self.assertEqual(extraire_matricule_intelligent("https://iuc.cm/scan?id=IUC26GL001"), "IUC26GL001")
+        
+        # 3. URL path components
+        self.assertEqual(extraire_matricule_intelligent("https://iuc.cm/student/IUC26GL001"), "IUC26GL001")
+        self.assertEqual(extraire_matricule_intelligent("https://iuc.cm/student/IUC26GL001/"), "IUC26GL001")
+        self.assertEqual(extraire_matricule_intelligent("iuc.cm/student/iuc26gl001"), "IUC26GL001")
+        
+        # 4. Raw text containing matricule
+        self.assertEqual(extraire_matricule_intelligent("Matricule de l'étudiant: IUC26GL001"), "IUC26GL001")
+        self.assertEqual(extraire_matricule_intelligent("   IUC26GL001   "), "IUC26GL001")
+
+
+class CourseLevelFilteringTestCase(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        
+        # Filieres
+        self.filiere_gl = Filiere.objects.create(nom='Génie Logiciel')
+        
+        # Students
+        # L3 GL
+        self.student_user_l3 = User.objects.create_user(
+            email='student_l3@iuc.com', password='password123',
+            nom='Student', prenom='L3', role='etudiant'
+        )
+        self.etudiant_l3 = Etudiant.objects.create(
+            id=self.student_user_l3, matricule='IUC_L3_GL',
+            id_filiere=self.filiere_gl, niveau='Licence 3'
+        )
+        
+        # L1 GL
+        self.student_user_l1 = User.objects.create_user(
+            email='student_l1@iuc.com', password='password123',
+            nom='Student', prenom='L1', role='etudiant'
+        )
+        self.etudiant_l1 = Etudiant.objects.create(
+            id=self.student_user_l1, matricule='IUC_L1_GL',
+            id_filiere=self.filiere_gl, niveau='Licence 1'
+        )
+        
+        # Teacher
+        self.teacher_user = User.objects.create_user(
+            email='prof_filter@iuc.com', password='password123',
+            nom='Prof', prenom='Filter', role='enseignant'
+        )
+        self.enseignant = Enseignant.objects.create(
+            id=self.teacher_user, code='ENS_FILT', specialite='Algorithmique', grade='Maitre de conf'
+        )
+        
+        # Courses
+        # GL L3 Course
+        self.cours_l3 = Cours.objects.create(id_filiere=self.filiere_gl, nom='GL L3 Course', niveau='Licence 3')
+        # GL L1 Course
+        self.cours_l1 = Cours.objects.create(id_filiere=self.filiere_gl, nom='GL L1 Course', niveau='Licence 1')
+        
+        # Room
+        self.salle = SalleDeClasse.objects.create(nom='Salle B', latitude=4.0612, longitude=9.7348, rayon_geofence=100)
+        
+    def test_dashboard_filters_by_niveau(self):
+        # Start a session for L3 course
+        seance_l3 = SeanceCours.objects.create(
+            id_enseignant=self.enseignant, id_salle=self.salle, id_cours=self.cours_l3,
+            date=datetime.date.today(), heure_debut_prevue=datetime.time(8, 0),
+            heure_fin_prevue=datetime.time(10, 0), statut='ouvert'
+        )
+        
+        # L3 student dashboard should see the session
+        request_l3 = self.factory.get(reverse('dashboard_etudiant'))
+        request_l3.user = self.student_user_l3
+        
+        from .views import dashboard_etudiant
+        response_l3 = dashboard_etudiant(request_l3)
+        self.assertEqual(response_l3.status_code, 200)
+        content_l3 = response_l3.content.decode('utf-8')
+        self.assertIn('GL L3 Course', content_l3)
+        
+        # L1 student dashboard should NOT see the L3 session
+        request_l1 = self.factory.get(reverse('dashboard_etudiant'))
+        request_l1.user = self.student_user_l1
+        
+        response_l1 = dashboard_etudiant(request_l1)
+        self.assertEqual(response_l1.status_code, 200)
+        content_l1 = response_l1.content.decode('utf-8')
+        self.assertNotIn('GL L3 Course', content_l1)
+
+    def test_pointer_seance_validates_niveau(self):
+        # Start a session for L3 course
+        seance_l3 = SeanceCours.objects.create(
+            id_enseignant=self.enseignant, id_salle=self.salle, id_cours=self.cours_l3,
+            date=datetime.date.today(), heure_debut_prevue=datetime.time(8, 0),
+            heure_fin_prevue=datetime.time(10, 0), statut='ouvert'
+        )
+        
+        from django.contrib.sessions.middleware import SessionMiddleware
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from .views import pointer_seance
+
+        # L1 Student trying to check in to the L3 session using their own card
+        request_l1 = self.factory.post(
+            reverse('pointer_seance') + '?type=arrivee',
+            {'token': 'IUC_L1_GL', 'latitude': '4.0612', 'longitude': '9.7348'}
+        )
+        request_l1.user = self.student_user_l1
+        
+        # Mock session & messages
+        middleware = SessionMiddleware(lambda r: None)
+        middleware.process_request(request_l1)
+        setattr(request_l1, '_messages', FallbackStorage(request_l1))
+        
+        response_l1 = pointer_seance(request_l1)
+        self.assertEqual(response_l1.status_code, 302)
+        # L1 Student presence must NOT be recorded
+        self.assertEqual(Presence.objects.filter(id_etudiant=self.etudiant_l1, id_seance_cours=seance_l3).count(), 0)
+
+        # L3 Student check in to L3 session
+        request_l3 = self.factory.post(
+            reverse('pointer_seance') + '?type=arrivee',
+            {'token': 'IUC_L3_GL', 'latitude': '4.0612', 'longitude': '9.7348'}
+        )
+        request_l3.user = self.student_user_l3
+        middleware.process_request(request_l3)
+        setattr(request_l3, '_messages', FallbackStorage(request_l3))
+        
+        response_l3 = pointer_seance(request_l3)
+        self.assertEqual(response_l3.status_code, 302)
+        # Presence must be recorded
+        self.assertEqual(Presence.objects.filter(id_etudiant=self.etudiant_l3, id_seance_cours=seance_l3).count(), 1)
+
+
+class StudentCardAutoEmargementTestCase(TestCase):
+    def setUp(self):
+        from django.test import RequestFactory
+        from django.contrib.sessions.middleware import SessionMiddleware
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        
+        self.factory = RequestFactory()
+        
+        # Filiere
+        self.filiere = Filiere.objects.create(nom='Génie Logiciel')
+        
+        # Students
+        self.student_user_1 = User.objects.create_user(
+            email='student1@iuc.com', password='password123', nom='S1', prenom='S1', role='etudiant'
+        )
+        self.etudiant_1 = Etudiant.objects.create(
+            id=self.student_user_1, matricule='IUC26ST01', id_filiere=self.filiere, niveau='L3'
+        )
+        
+        self.student_user_2 = User.objects.create_user(
+            email='student2@iuc.com', password='password123', nom='S2', prenom='S2', role='etudiant'
+        )
+        self.etudiant_2 = Etudiant.objects.create(
+            id=self.student_user_2, matricule='IUC26ST02', id_filiere=self.filiere, niveau='L3'
+        )
+        
+        # Teacher & Course
+        self.teacher_user = User.objects.create_user(
+            email='prof@iuc.com', password='password123', nom='P1', prenom='P1', role='enseignant'
+        )
+        self.enseignant = Enseignant.objects.create(
+            id=self.teacher_user, code='ENS_TEST', specialite='Securite', grade='Prof'
+        )
+        
+        self.cours = Cours.objects.create(nom='Test Course', id_filiere=self.filiere, niveau='L3')
+        self.salle = SalleDeClasse.objects.create(nom='Lab 1', latitude=4.0612, longitude=9.7348, rayon_geofence=100.0)
+
+    def test_emarger_carte_direct_student_flow(self):
+        from django.contrib.sessions.middleware import SessionMiddleware
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from .views import emarger_carte_direct
+        
+        # Start a course session
+        seance = SeanceCours.objects.create(
+            id_enseignant=self.enseignant, id_salle=self.salle, id_cours=self.cours,
+            date=datetime.date.today(), heure_debut_prevue=datetime.time(8, 0),
+            heure_fin_prevue=datetime.time(10, 0), statut='ouvert'
+        )
+        
+        # 1. Student 1 scans their own card
+        request = self.factory.get(reverse('emarger_carte_direct') + '?matricule=IUC26ST01')
+        request.user = self.student_user_1
+        
+        # Add session and messages middlewares support
+        middleware = SessionMiddleware(lambda r: None)
+        middleware.process_request(request)
+        setattr(request, '_messages', FallbackStorage(request))
+        
+        response = emarger_carte_direct(request)
+        
+        # Should redirect to the rapid emargement flow for Arrival
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/seance/emarger/?type=arrivee', response.url)
+
+        # 2. Student 1 tries to scan Student 2's card
+        request_fraud = self.factory.get(reverse('emarger_carte_direct') + '?matricule=IUC26ST02')
+        request_fraud.user = self.student_user_1
+        middleware.process_request(request_fraud)
+        setattr(request_fraud, '_messages', FallbackStorage(request_fraud))
+        
+        response_fraud = emarger_carte_direct(request_fraud)
+        
+        # Should redirect to student dashboard with error
+        self.assertEqual(response_fraud.status_code, 302)
+        self.assertEqual(response_fraud.url, reverse('dashboard_etudiant'))
+
+
+
 

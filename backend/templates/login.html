@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Connexion - IUC Présence{% endblock %}
 
@@ -25,11 +26,8 @@
         
         <!-- Login Header -->
         <div style="text-align: center; margin-bottom: 1.5rem;">
-            <div style="width: 52px; height: 52px; border-radius: var(--border-radius-sm); background: linear-gradient(135deg, var(--primary), var(--secondary)); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; box-shadow: var(--shadow-glow);">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                </svg>
+            <div style="width: 72px; height: 72px; border-radius: var(--border-radius-sm); background-color: #ffffff; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; box-shadow: var(--shadow-glow); border: 1px solid var(--bg-card-border); padding: 0.4rem;">
+                <img src="{% static 'images/iuc.jpg' %}" alt="Logo IUC" style="max-width: 100%; max-height: 100%; object-fit: contain;">
             </div>
             <h2 style="font-size: 1.5rem; margin-bottom: 0.25rem;">Connexion</h2>
             <p style="color: var(--text-secondary); font-size: 0.85rem;">Accédez à votre espace IUC Présence</p>
@@ -71,8 +69,42 @@
                     <label for="id_password" class="form-label" style="font-size: 0.8rem; margin-bottom: 0;">Mot de passe</label>
                     <a href="#" style="font-size: 0.75rem; color: var(--primary);">Mot de passe oublié ?</a>
                 </div>
-                <input type="password" name="password" id="id_password" class="form-control" style="padding: 0.65rem 0.85rem; font-size: 0.9rem;" placeholder="••••••••" required autocomplete="current-password">
+                <div style="position: relative;">
+                    <input type="password" name="password" id="id_password" class="form-control" style="padding: 0.65rem 2.75rem 0.65rem 0.85rem; font-size: 0.9rem;" placeholder="••••••••" required autocomplete="current-password">
+                    <button type="button" id="toggle-password" onclick="togglePassword()" aria-label="Afficher/Masquer le mot de passe"
+                        style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--text-muted); display: flex; align-items: center; padding: 0.25rem; border-radius: 4px; transition: color 0.2s ease;">
+                        <!-- Eye icon (password hidden) -->
+                        <svg id="icon-eye" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                        <!-- Eye-off icon (password visible) - hidden by default -->
+                        <svg id="icon-eye-off" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+                            <line x1="1" y1="1" x2="23" y2="23"/>
+                        </svg>
+                    </button>
+                </div>
             </div>
+<script>
+function togglePassword() {
+    const input = document.getElementById('id_password');
+    const eyeIcon = document.getElementById('icon-eye');
+    const eyeOffIcon = document.getElementById('icon-eye-off');
+    const btn = document.getElementById('toggle-password');
+    if (input.type === 'password') {
+        input.type = 'text';
+        eyeIcon.style.display = 'none';
+        eyeOffIcon.style.display = 'block';
+        btn.style.color = 'var(--primary)';
+    } else {
+        input.type = 'password';
+        eyeIcon.style.display = 'block';
+        eyeOffIcon.style.display = 'none';
+        btn.style.color = 'var(--text-muted)';
+    }
+}
+</script>
 
             <!-- Remember Me & Help -->
             <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem;">

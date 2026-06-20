@@ -3,6 +3,7 @@ import os
 import datetime
 import time
 import math
+from django.db.models import Q
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
@@ -11,7 +12,58 @@ from django.core.exceptions import PermissionDenied
 from django.conf import settings
 from django.core import signing
 from django.http import JsonResponse, HttpResponse
-from .models import Utilisateur, Etudiant, Enseignant, SeanceCours, Presence, Cours, SalleDeClasse, Alerte, JournalAudit
+from .models import Utilisateur, Etudiant, Enseignant, SeanceCours, Presence, Cours, SalleDeClasse, Alerte, JournalAudit, Filiere
+
+
+# ============================================================
+# Clôture automatique des séances de cours expirées
+# ============================================================
+def auto_cloturer_sessions_expirees():
+    """
+    Ferme automatiquement toutes les séances 'ouvert' dont l'heure de fin prévue
+    est dépassée. Appelée en début de chaque chargement de dashboard.
+    Pas besoin de Celery : fonctionne en mode 'vérification à la demande'.
+    """
+    now = datetime.datetime.now()
+    today = now.date()
+    current_time = now.time()
+
+    seances_expirees = SeanceCours.objects.filter(
+        statut='ouvert',
+        heure_fin_prevue__isnull=False,
+    ).filter(
+        Q(date__lt=today) |
+        Q(date=today, heure_fin_prevue__lt=current_time)
+    )
+
+    for seance in seances_expirees:
+        seance.statut = 'ferme'
+        seance.save(update_fields=['statut'])
+
+        filiere = seance.id_cours.id_filiere
+        niveau = seance.id_cours.niveau
+
+        if niveau:
+            etudiants_qs = Etudiant.objects.filter(
+                id_filiere=filiere, niveau=niveau
+            ).select_related('id')
+        else:
+            etudiants_qs = Etudiant.objects.filter(
+                id_filiere=filiere
+            ).select_related('id')
+
+        for etudiant_obj in etudiants_qs:
+            Presence.objects.get_or_create(
+                id_etudiant=etudiant_obj,
+                id_seance_cours=seance,
+                defaults={'statut': 'absent', 'est_valide_par_prof': False}
+            )
+
+        print(
+            f"[AUTO-CLÔTURE] Séance {seance.id} ({seance.id_cours.nom}) "
+            f"fermée automatiquement à {now.strftime('%H:%M')}."
+        )
+
 
 def home(request):
     if request.user.is_authenticated:
@@ -63,7 +115,10 @@ def logout_view(request):
 def dashboard_etudiant(request):
     if request.user.role != 'etudiant':
         raise PermissionDenied("Accès réservé aux étudiants.")
-    
+
+    # Clôturer automatiquement les séances expirées avant de charger le dashboard
+    auto_cloturer_sessions_expirees()
+
     try:
         etudiant = Etudiant.objects.get(id=request.user)
     except Etudiant.DoesNotExist:
@@ -77,8 +132,9 @@ def dashboard_etudiant(request):
     taux_assiduite = 100
     
     if etudiant:
-        # Rechercher s'il y a un cours actif pour la filière de l'étudiant
+        # Rechercher s'il y a un cours actif pour la filière et le niveau de l'étudiant
         seance_active = SeanceCours.objects.filter(
+            Q(id_cours__niveau=etudiant.niveau) | Q(id_cours__niveau__isnull=True) | Q(id_cours__niveau=''),
             id_cours__id_filiere=etudiant.id_filiere, 
             statut='ouvert'
         ).first()
@@ -94,12 +150,35 @@ def dashboard_etudiant(request):
         ).select_related('id_seance_cours__id_cours', 'id_seance_cours__id_enseignant__id').order_by('-id_seance_cours__date')
         
         # Calculer les statistiques
+        # Présences complètes (arrivée + départ) ou statut='present'/'retard'
+        presences_completes = historique_presences.filter(
+            statut__in=['present', 'retard'],
+            heure_arrivee__isnull=False,
+            heure_depart__isnull=False
+        ).count()
+        # Présences partielles : arrivée enregistrée mais pas de départ, séance fermée
+        partielles_qs = [
+            h for h in historique_presences
+            if h.heure_arrivee and not h.heure_depart and h.id_seance_cours.statut == 'ferme'
+        ]
+        partielles_count = len(partielles_qs)
+        # Présences sans arrivée (statut=present set by system sans pointage physique)
         presences_count = historique_presences.filter(statut__in=['present', 'retard']).count()
         absences_count = historique_presences.filter(statut='absent').count()
-        total_sessions = presences_count + absences_count
+        total_sessions = presences_count + absences_count + partielles_count
         if total_sessions > 0:
-            taux_assiduite = int((presences_count / total_sessions) * 100)
+            taux_assiduite = int(((presences_count + partielles_count * 0.5) / total_sessions) * 100)
+            
+        # Calculer le nombre de présences incompletes éligibles à la régularisation (délai < 48h)
+        now = datetime.datetime.now()
+        regularisables_count = 0
+        for h in historique_presences:
+            if h.id_seance_cours.statut == 'ferme' and (not h.heure_arrivee or not h.heure_depart):
+                deadline_dt = datetime.datetime.combine(h.id_seance_cours.date, datetime.time(23, 59)) + datetime.timedelta(hours=REGULARISATION_DELAI_HEURES)
+                if deadline_dt > now:
+                    regularisables_count += 1
         
+    card_qr_url = request.build_absolute_uri(f"/seance/emarger-carte/?matricule={etudiant.matricule}") if etudiant else ""
     context = {
         'etudiant': etudiant,
         'seance_active': seance_active,
@@ -107,24 +186,32 @@ def dashboard_etudiant(request):
         'historique_presences': historique_presences,
         'presences_count': presences_count,
         'absences_count': absences_count,
+        'partielles_count': partielles_count,
+        'regularisables_count': regularisables_count,
         'taux_assiduite': taux_assiduite,
+        'card_qr_url': card_qr_url,
     }
     return render(request, 'dashboard_etudiant.html', context)
+
 
 @login_required
 def dashboard_enseignant(request):
     if request.user.role != 'enseignant':
         raise PermissionDenied("Accès réservé aux enseignants.")
-        
+
+    # Clôturer automatiquement les séances expirées avant de charger le dashboard
+    auto_cloturer_sessions_expirees()
+
     try:
         enseignant = Enseignant.objects.get(id=request.user)
     except Enseignant.DoesNotExist:
         enseignant = None
-        
+
     active_seance = None
     presences = []
     sessions_recentes = []
-    
+
+
     if enseignant:
         active_seance = SeanceCours.objects.filter(id_enseignant=enseignant, statut='ouvert').first()
         if active_seance:
@@ -205,18 +292,35 @@ def demarrer_seance(request):
             salle = get_object_or_404(SalleDeClasse, id=salle_id)
             
             now = datetime.datetime.now()
-            heure_debut = now.time()
-            # Calcul d'une fin prévue par défaut à debut + 2h
-            heure_fin = (now + datetime.timedelta(hours=2)).time()
             
+            # Récupération des heures prévues du formulaire
+            heure_debut_prevue_str = request.POST.get('heure_debut_prevue')
+            heure_fin_prevue_str = request.POST.get('heure_fin_prevue')
+            
+            if heure_debut_prevue_str:
+                try:
+                    heure_debut_prevue = datetime.datetime.strptime(heure_debut_prevue_str, "%H:%M").time()
+                except ValueError:
+                    heure_debut_prevue = now.time()
+            else:
+                heure_debut_prevue = now.time()
+                
+            if heure_fin_prevue_str:
+                try:
+                    heure_fin_prevue = datetime.datetime.strptime(heure_fin_prevue_str, "%H:%M").time()
+                except ValueError:
+                    heure_fin_prevue = (now + datetime.timedelta(hours=2)).time()
+            else:
+                heure_fin_prevue = (now + datetime.timedelta(hours=2)).time()
+                
             seance = SeanceCours(
                 id_enseignant=enseignant,
                 id_salle=salle,
                 id_cours=cours,
                 date=now.date(),
-                heure_debut_prevue=heure_debut,
-                heure_fin_prevue=heure_fin,
-                heure_debut_reelle=heure_debut,
+                heure_debut_prevue=heure_debut_prevue,
+                heure_fin_prevue=heure_fin_prevue,
+                heure_debut_reelle=now.time(),
                 statut='ouvert'
             )
             seance.save()
@@ -409,6 +513,53 @@ def haversine_distance(lat1, lon1, lat2, lon2):
     c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
     return R * c
 
+import re
+from urllib.parse import urlparse, parse_qs
+
+def extraire_matricule_intelligent(token):
+    if not token:
+        return ""
+    token_str = token.strip()
+    
+    # 1. Si c'est une URL (commence par http ou contient des caractéristiques d'URL)
+    if token_str.startswith(('http://', 'https://')) or '://' in token_str or ('.' in token_str and '/' in token_str):
+        try:
+            url_to_parse = token_str
+            if '://' not in token_str:
+                url_to_parse = 'http://' + token_str
+            parsed = urlparse(url_to_parse)
+            
+            # Extraire depuis les paramètres de requête
+            query = parse_qs(parsed.query)
+            for param in ['matricule', 'id', 'user_id', 'code', 'student_id']:
+                if param in query and query[param]:
+                    return query[param][0].strip().upper()
+            
+            # Extraire de la structure du chemin (ex: /student/IUC26GL001)
+            path_parts = [p for p in parsed.path.split('/') if p]
+            if path_parts:
+                for part in reversed(path_parts):
+                    if 'IUC' in part.upper():
+                        match = re.search(r'(IUC\d{2}[A-Z]{2,4}\d{3,5})', part, re.IGNORECASE)
+                        if match:
+                            return match.group(1).upper()
+                        return part.strip().upper()
+                
+                for part in reversed(path_parts):
+                    if re.search(r'\d', part) and re.search(r'[A-Za-z]', part):
+                        return part.strip().upper()
+                
+                return path_parts[-1].strip().upper()
+        except Exception:
+            pass
+
+    # 2. Si c'est du texte contenant un matricule du genre IUC...
+    match = re.search(r'(IUC\d{2}[A-Z]{2,4}\d{3,5})', token_str, re.IGNORECASE)
+    if match:
+        return match.group(1).upper()
+        
+    return token_str
+
 @login_required
 def pointer_seance(request):
     if request.user.role != 'etudiant':
@@ -437,76 +588,83 @@ def pointer_seance(request):
             messages.error(request, "QR Code de carte étudiante invalide ou manquant.")
             return redirect(f'/seance/pointer/?type={type_pointage}')
             
-        # 1. Vérification de l'identité (le QR Code doit correspondre au matricule de l'étudiant)
-        if token.strip() != etudiant.matricule.strip():
+        # 1. Recherche de l'étudiant correspondant au matricule scanné/saisi (avec parsing intelligent du token/lien)
+        matricule_nettoye = extraire_matricule_intelligent(token)
+        target_etudiant = Etudiant.objects.filter(matricule=matricule_nettoye).first()
+        if not target_etudiant:
+            seance_act = SeanceCours.objects.filter(id_cours__id_filiere=etudiant.id_filiere, statut='ouvert').first()
             Alerte.objects.create(
                 id_etudiant=etudiant,
+                id_seance_cours=seance_act,
                 type='push',
-                message=f"Tentative de fraude (Carte étudiante incorrecte) de l'étudiant {etudiant.matricule} (scanné: {token}).",
+                message=f"Tentative d'émargement frauduleuse : Matricule inexistant ({matricule_nettoye}, brut: {token}) scanné.",
                 date_envoi=datetime.datetime.now()
             )
-            enregistrer_action_audit(request, 'FRAUDE_CARTE_ETUDIANT', f"Échec d'émargement : Carte étudiante incorrecte. Attendu: {etudiant.matricule}, Scanné: {token}.", etudiant.id)
+            enregistrer_action_audit(request, 'FRAUDE_CARTE_ETUDIANT', f"Échec d'émargement : Matricule/Carte inexistant. Extrait: {matricule_nettoye}, Scanné brut: {token}.", etudiant.id)
             if is_ajax:
-                return JsonResponse({'status': 'error', 'message': "Échec : Ce QR Code ne correspond pas à votre carte d'étudiant."}, status=400)
-            messages.error(request, "Échec : Ce QR Code ne correspond pas à votre carte d'étudiant.")
+                return JsonResponse({'status': 'error', 'message': f"Échec : Aucun étudiant trouvé avec le matricule '{matricule_nettoye}' (détecté depuis '{token}')."}, status=400)
+            messages.error(request, f"Échec : Aucun étudiant trouvé avec le matricule '{matricule_nettoye}' (détecté depuis '{token}').")
             return redirect(f'/seance/pointer/?type={type_pointage}')
             
-        # 2. Recherche automatique de la séance active dans la filière de l'étudiant
+        # 2. Recherche automatique de la séance active dans la filière et le niveau de l'étudiant ciblé
         seance = SeanceCours.objects.filter(
-            id_cours__id_filiere=etudiant.id_filiere,
+            Q(id_cours__niveau=target_etudiant.niveau) | Q(id_cours__niveau__isnull=True) | Q(id_cours__niveau=''),
+            id_cours__id_filiere=target_etudiant.id_filiere,
             statut='ouvert'
         ).first()
         
         if not seance:
+            msg_err = f"Aucune séance de cours active n'est ouverte pour la filière et le niveau de l'étudiant {target_etudiant.matricule} ({target_etudiant.id_filiere.nom} {target_etudiant.niveau})."
             if is_ajax:
-                return JsonResponse({'status': 'error', 'message': "Aucune séance de cours active n'est ouverte pour votre filière."}, status=400)
-            messages.error(request, "Aucune séance de cours active n'est ouverte pour votre filière.")
-            return redirect('dashboard_etudiant')
+                return JsonResponse({'status': 'error', 'message': msg_err}, status=400)
+            messages.error(request, msg_err)
+            return redirect(f'/seance/pointer/?type={type_pointage}')
             
-        # 3. Vérification Géographique (Geofencing)
-        salle = seance.id_salle
+        # 3. Vérification Géographique (Geofencing basé sur la position centrale de l'IUC Logbessou)
+        CAMPUS_LAT = 4.0612
+        CAMPUS_LNG = 9.7348
+        # En développement (DEBUG=True), on autorise un rayon large de 15 km pour les tests. En production, 350 mètres.
+        CAMPUS_RADIUS = 15000.0 if settings.DEBUG else 350.0
+        
         gps_valide = True
         dist = 0.0
         
-        if salle.latitude and salle.longitude and salle.rayon_geofence:
-            if not latitude or not longitude:
-                if is_ajax:
-                    return JsonResponse({'status': 'error', 'message': "Veuillez autoriser l'accès à la localisation GPS."}, status=400)
-                messages.error(request, "Veuillez autoriser l'accès à la localisation GPS.")
-                return redirect(f'/seance/pointer/?type={type_pointage}')
-                
-            try:
-                lat_val = float(latitude)
-                lng_val = float(longitude)
-                dist = haversine_distance(lat_val, lng_val, salle.latitude, salle.longitude)
-                
-                if dist > salle.rayon_geofence:
-                    gps_valide = False
-            except ValueError:
-                if is_ajax:
-                    return JsonResponse({'status': 'error', 'message': "Coordonnées GPS invalides."}, status=400)
-                messages.error(request, "Coordonnées GPS invalides.")
-                return redirect(f'/seance/pointer/?type={type_pointage}')
-        else:
-            gps_valide = True
+        if not latitude or not longitude:
+            if is_ajax:
+                return JsonResponse({'status': 'error', 'message': "Veuillez autoriser l'accès à la localisation GPS."}, status=400)
+            messages.error(request, "Veuillez autoriser l'accès à la localisation GPS.")
+            return redirect(f'/seance/pointer/?type={type_pointage}')
+            
+        try:
+            lat_val = float(latitude)
+            lng_val = float(longitude)
+            dist = haversine_distance(lat_val, lng_val, CAMPUS_LAT, CAMPUS_LNG)
+            
+            if dist > CAMPUS_RADIUS:
+                gps_valide = False
+        except ValueError:
+            if is_ajax:
+                return JsonResponse({'status': 'error', 'message': "Coordonnées GPS invalides."}, status=400)
+            messages.error(request, "Coordonnées GPS invalides.")
+            return redirect(f'/seance/pointer/?type={type_pointage}')
             
         if not gps_valide:
             Alerte.objects.create(
-                id_etudiant=etudiant,
+                id_etudiant=target_etudiant,
                 id_seance_cours=seance,
                 type='push',
-                message=f"Fraude de localisation : Étudiant à {dist:.1f}m de la salle {salle.nom} (Rayon: {salle.rayon_geofence}m).",
+                message=f"Fraude de localisation : Étudiant {target_etudiant.matricule} à {dist:.1f}m du campus IUC (Rayon autorisé: {CAMPUS_RADIUS}m).",
                 date_envoi=datetime.datetime.now()
             )
-            enregistrer_action_audit(request, 'FRAUDE_GPS', f"Échec d'émargement (trop éloigné) : étudiant à {dist:.1f}m de la salle {salle.nom}.", etudiant.id)
+            enregistrer_action_audit(request, 'FRAUDE_GPS', f"Échec d'émargement (hors campus) : étudiant {target_etudiant.matricule} à {dist:.1f}m de l'IUC.", target_etudiant.id)
             if is_ajax:
-                return JsonResponse({'status': 'error', 'message': f"Échec : Vous êtes trop éloigné de la salle {salle.nom} (Écart : {dist:.1f} mètres)."}, status=400)
-            messages.error(request, f"Échec : Vous êtes trop éloigné de la salle {salle.nom} (Écart : {dist:.1f} mètres).")
+                return JsonResponse({'status': 'error', 'message': f"Échec : Vous devez être présent sur le campus de l'IUC pour émarger (Écart actuel : {dist:.1f} mètres)."}, status=400)
+            messages.error(request, f"Échec : Vous devez être présent sur le campus de l'IUC pour émarger (Écart actuel : {dist:.1f} mètres).")
             return redirect(f'/seance/pointer/?type={type_pointage}')
             
         # 4. Enregistrement de la présence
         presence, created = Presence.objects.get_or_create(
-            id_etudiant=etudiant,
+            id_etudiant=target_etudiant,
             id_seance_cours=seance,
             defaults={'statut': 'present', 'est_valide_par_prof': False}
         )
@@ -515,49 +673,187 @@ def pointer_seance(request):
         if type_pointage == 'arrivee':
             if presence.heure_arrivee:
                 if is_ajax:
-                    return JsonResponse({'status': 'error', 'message': "Vous avez déjà émargé votre arrivée pour ce cours."}, status=400)
-                messages.warning(request, "Vous avez déjà émargé votre arrivée pour ce cours.")
-                return redirect('dashboard_etudiant')
+                    return JsonResponse({'status': 'error', 'message': f"L'étudiant {target_etudiant.matricule} a déjà émargé son arrivée pour ce cours."}, status=400)
+                messages.warning(request, f"L'étudiant {target_etudiant.matricule} a déjà émargé son arrivée pour ce cours.")
+                return redirect(f'/seance/pointer/?type={type_pointage}')
                 
             presence.heure_arrivee = now_time
             presence.latitude_capture = float(latitude) if latitude else None
             presence.longitude_capture = float(longitude) if longitude else None
             presence.statut = 'present'
-            msg = f"Émargement d'Arrivée validé pour le cours '{seance.id_cours.nom}'."
+            msg = f"Émargement d'Arrivée validé pour l'étudiant {target_etudiant.id.prenom} {target_etudiant.id.nom} ({target_etudiant.matricule})."
             presence.save()
-            enregistrer_action_audit(request, 'POINTAGE_ARRIVEE', f"Émargement d'arrivée réussi pour le cours {seance.id_cours.nom}.", etudiant.id)
+            enregistrer_action_audit(request, 'POINTAGE_ARRIVEE', f"Émargement d'arrivée réussi pour {target_etudiant.matricule}.", target_etudiant.id)
             if is_ajax:
                 return JsonResponse({'status': 'success', 'message': msg})
             messages.success(request, msg)
         else:
             if not presence.heure_arrivee:
                 if is_ajax:
-                    return JsonResponse({'status': 'error', 'message': "Veuillez d'abord émarger votre arrivée."}, status=400)
-                messages.error(request, "Veuillez d'abord émarger votre arrivée.")
-                return redirect('dashboard_etudiant')
+                    return JsonResponse({'status': 'error', 'message': f"L'étudiant {target_etudiant.matricule} doit d'abord émarger son arrivée."}, status=400)
+                messages.error(request, f"L'étudiant {target_etudiant.matricule} doit d'abord émarger son arrivée.")
+                return redirect(f'/seance/pointer/?type={type_pointage}')
                 
             if presence.heure_depart:
                 if is_ajax:
-                    return JsonResponse({'status': 'error', 'message': "Vous avez déjà émargé votre départ pour ce cours."}, status=400)
-                messages.warning(request, "Vous avez déjà émargé votre départ pour ce cours.")
-                return redirect('dashboard_etudiant')
+                    return JsonResponse({'status': 'error', 'message': f"L'étudiant {target_etudiant.matricule} a déjà émargé son départ pour ce cours."}, status=400)
+                messages.warning(request, f"L'étudiant {target_etudiant.matricule} a déjà émargé son départ pour ce cours.")
+                return redirect(f'/seance/pointer/?type={type_pointage}')
+            
+            # Vérification de la fenêtre de départ : 20 min avant la fin prévue
+            if seance.heure_fin_prevue:
+                fin_dt = datetime.datetime.combine(datetime.date.today(), seance.heure_fin_prevue)
+                fenetre_depart = fin_dt - datetime.timedelta(minutes=20)
+                now_dt = datetime.datetime.combine(datetime.date.today(), now_time)
+                
+                if now_dt < fenetre_depart:
+                    heure_autorisation = fenetre_depart.strftime('%H:%M')
+                    msg_trop_tot = (
+                        f"Émargement de départ trop tôt. Vous pourrez émarger votre départ "
+                        f"à partir de {heure_autorisation} (20 min avant la fin du cours à {seance.heure_fin_prevue.strftime('%H:%M')})."
+                    )
+                    if is_ajax:
+                        return JsonResponse({'status': 'error', 'message': msg_trop_tot}, status=400)
+                    messages.warning(request, msg_trop_tot)
+                    return redirect(f'/seance/pointer/?type={type_pointage}')
                 
             presence.heure_depart = now_time
-            msg = f"Émargement de Départ validé pour le cours '{seance.id_cours.nom}'."
+            msg = f"Émargement de Départ validé pour l'étudiant {target_etudiant.id.prenom} {target_etudiant.id.nom} ({target_etudiant.matricule})."
             presence.save()
-            enregistrer_action_audit(request, 'POINTAGE_DEPART', f"Émargement de départ réussi pour le cours {seance.id_cours.nom}.", etudiant.id)
+            enregistrer_action_audit(request, 'POINTAGE_DEPART', f"Émargement de départ réussi pour {target_etudiant.matricule}.", target_etudiant.id)
             if is_ajax:
                 return JsonResponse({'status': 'success', 'message': msg})
             messages.success(request, msg)
             
         presence.save()
+        if target_etudiant != etudiant:
+            return redirect(f'/seance/pointer/?type={type_pointage}')
         return redirect('dashboard_etudiant')
         
+    # Récupérer la séance active pour l'affichage de la fenêtre de départ
+    seance_active = SeanceCours.objects.filter(
+        id_cours__id_filiere=etudiant.id_filiere,
+        statut='ouvert'
+    ).first()
+    
+    heure_fin_prevue_str = None
+    heure_ouverture_depart_str = None
+    depart_autorise = False
+    
+    if seance_active and seance_active.heure_fin_prevue:
+        fin_dt = datetime.datetime.combine(datetime.date.today(), seance_active.heure_fin_prevue)
+        fenetre_dt = fin_dt - datetime.timedelta(minutes=20)
+        now_dt = datetime.datetime.now()
+        
+        heure_fin_prevue_str = seance_active.heure_fin_prevue.strftime('%H:%M')
+        heure_ouverture_depart_str = fenetre_dt.strftime('%H:%M')
+        depart_autorise = now_dt >= fenetre_dt
+    
+    card_qr_url = request.build_absolute_uri(f"/seance/emarger-carte/?matricule={etudiant.matricule}") if etudiant else ""
     context = {
         'etudiant': etudiant,
         'type_pointage': type_pointage,
+        'heure_fin_prevue': heure_fin_prevue_str,
+        'heure_ouverture_depart': heure_ouverture_depart_str,
+        'depart_autorise': depart_autorise,
+        'card_qr_url': card_qr_url,
     }
     return render(request, 'scanner_pointage.html', context)
+
+
+@login_required
+def emargement_rapide(request):
+    """
+    Émargement automatique via QR Code de séance affiché par l'enseignant.
+    Lorsqu'un étudiant scanne le QR Code projeté en classe, il est redirigé
+    vers cette page qui déclenche l'émargement automatiquement (GPS + matricule).
+    """
+    if request.user.role != 'etudiant':
+        messages.error(request, "Cette page est réservée aux étudiants.")
+        return redirect('home')
+
+    try:
+        etudiant = Etudiant.objects.get(id=request.user)
+    except Etudiant.DoesNotExist:
+        messages.error(request, "Profil étudiant introuvable.")
+        return redirect('home')
+
+    type_pointage = request.GET.get('type', 'arrivee')
+    if type_pointage not in ['arrivee', 'depart']:
+        type_pointage = 'arrivee'
+
+    # Clôturer les séances expirées avant de chercher la séance active
+    auto_cloturer_sessions_expirees()
+
+    # Rechercher la séance active pour la filière et le niveau de l'étudiant
+    seance_active = SeanceCours.objects.filter(
+        Q(id_cours__niveau=etudiant.niveau) | Q(id_cours__niveau__isnull=True) | Q(id_cours__niveau=''),
+        id_cours__id_filiere=etudiant.id_filiere,
+        statut='ouvert'
+    ).first()
+
+    if not seance_active:
+        messages.error(
+            request,
+            "Aucune séance de cours active n'est ouverte pour votre filière en ce moment. "
+            "Demandez à votre enseignant de démarrer la séance."
+        )
+        return redirect('dashboard_etudiant')
+
+    context = {
+        'etudiant': etudiant,
+        'seance_active': seance_active,
+        'type_pointage': type_pointage,
+    }
+    return render(request, 'emargement_rapide.html', context)
+
+
+@login_required
+def emarger_carte_direct(request):
+    """
+    Émargement direct à partir du scan du QR code de sa propre carte étudiante.
+    """
+    matricule = request.GET.get('matricule')
+    if not matricule:
+        messages.error(request, "Matricule manquant dans le QR Code.")
+        return redirect('home')
+
+    target_etudiant = get_object_or_404(Etudiant, matricule=matricule.strip().upper())
+
+    if request.user.role == 'etudiant':
+        try:
+            log_etudiant = Etudiant.objects.get(id=request.user)
+        except Etudiant.DoesNotExist:
+            messages.error(request, "Profil étudiant introuvable.")
+            return redirect('home')
+
+        if log_etudiant.matricule != target_etudiant.matricule:
+            messages.error(request, "Vous ne pouvez pas émarger pour un autre étudiant.")
+            return redirect('dashboard_etudiant')
+
+        # Rechercher la séance active
+        seance = SeanceCours.objects.filter(
+            Q(id_cours__niveau=target_etudiant.niveau) | Q(id_cours__niveau__isnull=True) | Q(id_cours__niveau=''),
+            id_cours__id_filiere=target_etudiant.id_filiere,
+            statut='ouvert'
+        ).first()
+
+        if not seance:
+            messages.error(request, "Aucune séance de cours active n'est ouverte pour votre filière et niveau en ce moment.")
+            return redirect('dashboard_etudiant')
+
+        # Déterminer si arrivée ou départ
+        presence = Presence.objects.filter(id_etudiant=target_etudiant, id_seance_cours=seance).first()
+        if not presence or not presence.heure_arrivee:
+            type_pointage = 'arrivee'
+        else:
+            type_pointage = 'depart'
+
+        return redirect(f'/seance/emarger/?type={type_pointage}')
+    else:
+        messages.error(request, "L'émargement par scan de carte est réservé aux étudiants.")
+        return redirect('home')
+
 
 @login_required
 def obtenir_jeton_actif(request):
@@ -1002,7 +1298,20 @@ def exporter_vacations_pdf(request):
     ]))
     story.append(sum_t)
     
-    doc.build(story)
+    def add_watermark(canvas, doc):
+        canvas.saveState()
+        logo_path = os.path.join(settings.BASE_DIR, 'iuc.jpg')
+        if os.path.exists(logo_path):
+            img_width = 300
+            img_height = 300
+            # Center of A4 page (595.27 x 841.89)
+            x = (595.27 - img_width) / 2
+            y = (841.89 - img_height) / 2
+            canvas.setFillAlpha(0.06)  # Subtle opacity for watermark
+            canvas.drawImage(logo_path, x, y, width=img_width, height=img_height, mask='auto')
+        canvas.restoreState()
+        
+    doc.build(story, onFirstPage=add_watermark, onLaterPages=add_watermark)
     return response
 
 
@@ -1199,11 +1508,11 @@ def admin_audit_log(request):
     
     if search_query:
         logs = logs.filter(
-            models.Q(utilisateur__nom__icontains=search_query) |
-            models.Q(utilisateur__prenom__icontains=search_query) |
-            models.Q(utilisateur__email__icontains=search_query) |
-            models.Q(details__icontains=search_query) |
-            models.Q(ip_adresse__icontains=search_query)
+            Q(utilisateur__nom__icontains=search_query) |
+            Q(utilisateur__prenom__icontains=search_query) |
+            Q(utilisateur__email__icontains=search_query) |
+            Q(details__icontains=search_query) |
+            Q(ip_adresse__icontains=search_query)
         )
         
     if action_query:
@@ -1244,3 +1553,225 @@ def admin_purger_etudiant(request, etudiant_id):
         'etudiant': etudiant,
     }
     return render(request, 'admin_purger_confirm.html', context)
+
+
+@login_required
+def profil_view(request):
+    user = request.user
+    etudiant = None
+    enseignant = None
+    filieres_list = []
+    
+    if user.role == 'etudiant':
+        etudiant = get_object_or_404(Etudiant, id=user)
+        filieres_list = Filiere.objects.all().order_by('nom')
+    elif user.role == 'enseignant':
+        enseignant = get_object_or_404(Enseignant, id=user)
+
+    if request.method == 'POST':
+        nom = request.POST.get('nom')
+        prenom = request.POST.get('prenom')
+        email = request.POST.get('email')
+        phone = request.POST.get('phone')
+        
+        if not nom or not prenom or not email:
+            messages.error(request, "Veuillez remplir tous les champs obligatoires.")
+        else:
+            try:
+                user.nom = nom
+                user.prenom = prenom
+                user.email = email
+                user.numero_telephone = phone
+                user.save()
+                
+                if user.role == 'etudiant' and etudiant:
+                    filiere_id = request.POST.get('filiere')
+                    niveau = request.POST.get('niveau')
+                    matricule = request.POST.get('matricule')
+                    
+                    if filiere_id:
+                        filiere = Filiere.objects.get(id=filiere_id)
+                        etudiant.id_filiere = filiere
+                    if niveau:
+                        etudiant.niveau = niveau
+                    if matricule:
+                        etudiant.matricule = matricule
+                    etudiant.save()
+                    
+                elif user.role == 'enseignant' and enseignant:
+                    specialite = request.POST.get('specialite')
+                    grade = request.POST.get('grade')
+                    code = request.POST.get('code')
+                    
+                    if specialite:
+                        enseignant.specialite = specialite
+                    if grade:
+                        enseignant.grade = grade
+                    if code:
+                        enseignant.code = code
+                    enseignant.save()
+                
+                messages.success(request, "Profil mis à jour avec succès.")
+                enregistrer_action_audit(request, 'EDITION_PROFIL', f"Mise à jour du profil de {user.email}.")
+                
+                if user.role == 'etudiant':
+                    return redirect('dashboard_etudiant')
+                elif user.role == 'enseignant':
+                    return redirect('dashboard_enseignant')
+            except Exception as e:
+                messages.error(request, f"Erreur lors de la mise à jour du profil : {e}")
+
+    card_qr_url = request.build_absolute_uri(f"/seance/emarger-carte/?matricule={etudiant.matricule}") if etudiant else ""
+    context = {
+        'etudiant': etudiant,
+        'enseignant': enseignant,
+        'filieres_list': filieres_list,
+        'card_qr_url': card_qr_url,
+    }
+    return render(request, 'profil.html', context)
+
+
+# ==============================================================================
+# RÉGULARISATION ADMINISTRATIVE DES PRÉSENCES (fenêtre 48h)
+# ==============================================================================
+
+REGULARISATION_DELAI_HEURES = 48  # Délai maximum pour régulariser
+
+@admin_required
+def admin_regularisation_list(request):
+    """
+    Liste toutes les présences incomplètes (arrivée ou départ manquant)
+    sur des séances fermées, avec indicateur de délai 48h restant.
+    """
+    now = datetime.datetime.now()
+    search = request.GET.get('q', '').strip()
+    
+    # Récupérer toutes les présences sur séances fermées avec au moins une heure manquante
+    presences_qs = Presence.objects.filter(
+        id_seance_cours__statut='ferme'
+    ).filter(
+        Q(heure_arrivee__isnull=True) | Q(heure_depart__isnull=True)
+    ).select_related(
+        'id_etudiant__id', 'id_etudiant__id_filiere',
+        'id_seance_cours__id_cours', 'id_seance_cours__id_enseignant__id'
+    ).order_by('-id_seance_cours__date')
+    
+    if search:
+        presences_qs = presences_qs.filter(
+            Q(id_etudiant__id__nom__icontains=search) |
+            Q(id_etudiant__id__prenom__icontains=search) |
+            Q(id_etudiant__matricule__icontains=search)
+        )
+    
+    presences_enrichies = []
+    for p in presences_qs:
+        # Calculer les heures restantes dans la fenêtre 48h depuis la date de la séance
+        date_seance = p.id_seance_cours.date
+        deadline_dt = datetime.datetime.combine(date_seance, datetime.time(23, 59)) + datetime.timedelta(hours=REGULARISATION_DELAI_HEURES)
+        heures_restantes = (deadline_dt - now).total_seconds() / 3600
+        
+        p.deadline = deadline_dt
+        p.heures_restantes = max(0, heures_restantes)
+        p.delai_expire = heures_restantes <= 0
+        p.manque_arrivee = p.heure_arrivee is None
+        p.manque_depart = p.heure_depart is None
+        
+        presences_enrichies.append(p)
+    
+    # Séparer les régularisables des expirées
+    regularisables = [p for p in presences_enrichies if not p.delai_expire]
+    expirees = [p for p in presences_enrichies if p.delai_expire]
+    
+    context = {
+        'regularisables': regularisables,
+        'expirees': expirees,
+        'search': search,
+        'total': len(presences_enrichies),
+    }
+    return render(request, 'admin_regularisation.html', context)
+
+
+@admin_required
+def admin_regulariser_presence(request, presence_id):
+    """
+    Formulaire permettant à l'administrateur de corriger manuellement
+    les heures d'arrivée et/ou de départ d'une présence incomplète.
+    Bloque la modification si la fenêtre de 48h est expirée.
+    """
+    presence = get_object_or_404(Presence, id=presence_id)
+    seance = presence.id_seance_cours
+    etudiant = presence.id_etudiant
+    
+    # Vérification du délai 48h
+    now = datetime.datetime.now()
+    date_seance = seance.date
+    deadline_dt = datetime.datetime.combine(date_seance, datetime.time(23, 59)) + datetime.timedelta(hours=REGULARISATION_DELAI_HEURES)
+    heures_restantes = (deadline_dt - now).total_seconds() / 3600
+    delai_expire = heures_restantes <= 0
+    
+    if request.method == 'POST':
+        if delai_expire:
+            messages.error(request, "Délai de régularisation de 48h dépassé. Modification impossible.")
+            return redirect('admin_regularisation_list')
+        
+        heure_arrivee_str = request.POST.get('heure_arrivee', '').strip()
+        heure_depart_str = request.POST.get('heure_depart', '').strip()
+        motif = request.POST.get('motif', '').strip()
+        
+        modifs = []
+        
+        if heure_arrivee_str:
+            try:
+                h_arrivee = datetime.datetime.strptime(heure_arrivee_str, "%H:%M").time()
+                presence.heure_arrivee = h_arrivee
+                modifs.append(f"arrivée={heure_arrivee_str}")
+            except ValueError:
+                messages.error(request, "Format d'heure d'arrivée invalide (HH:MM).")
+                return redirect(f'/admin-iuc/regularisation/{presence_id}/')
+        
+        if heure_depart_str:
+            try:
+                h_depart = datetime.datetime.strptime(heure_depart_str, "%H:%M").time()
+                presence.heure_depart = h_depart
+                modifs.append(f"départ={heure_depart_str}")
+            except ValueError:
+                messages.error(request, "Format d'heure de départ invalide (HH:MM).")
+                return redirect(f'/admin-iuc/regularisation/{presence_id}/')
+        
+        if not modifs:
+            messages.warning(request, "Aucune heure fournie. Aucune modification effectuée.")
+            return redirect('admin_regularisation_list')
+        
+        # Mettre à jour le statut si arrivée est maintenant renseignée
+        if presence.heure_arrivee and presence.statut == 'absent':
+            presence.statut = 'present'
+        
+        presence.est_valide_par_prof = True
+        presence.save()
+        
+        detail_audit = (
+            f"Régularisation administrative de la présence ID={presence_id} "
+            f"pour {etudiant.matricule} ({etudiant.id.prenom} {etudiant.id.nom}) "
+            f"- Séance: {seance.id_cours.nom} du {seance.date} — "
+            f"Modifications: {', '.join(modifs)}. "
+            f"Motif: {motif or 'Non précisé'}."
+        )
+        enregistrer_action_audit(request, 'REGULARISATION_PRESENCE', detail_audit)
+        
+        messages.success(
+            request,
+            f"Présence de {etudiant.id.prenom} {etudiant.id.nom} ({etudiant.matricule}) "
+            f"régularisée avec succès ({', '.join(modifs)})."
+        )
+        return redirect('admin_regularisation_list')
+    
+    context = {
+        'presence': presence,
+        'seance': seance,
+        'etudiant': etudiant,
+        'delai_expire': delai_expire,
+        'heures_restantes': max(0, heures_restantes),
+        'deadline': deadline_dt,
+    }
+    return render(request, 'admin_regulariser_presence.html', context)
+

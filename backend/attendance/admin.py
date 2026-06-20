@@ -85,6 +85,12 @@ class UtilisateurAdmin(admin.ModelAdmin):
         defaults.update(kwargs)
         return super().get_form(request, obj, **defaults)
 
+    def get_fieldsets(self, request, obj=None):
+        """Retourne add_fieldsets lors de la création, fieldsets lors de la modification."""
+        if obj is None:
+            return self.add_fieldsets
+        return super().get_fieldsets(request, obj)
+
     def save_model(self, request, obj, form, change):
         """S'assure que le mot de passe est bien hashé à la sauvegarde."""
         if not change:  # Création
@@ -204,20 +210,26 @@ class UtilisateurAdmin(admin.ModelAdmin):
                         elif import_type == 'cours':
                             if len(row) < 4:
                                 raise ValueError(f"Ligne incorrecte : {row}")
-                            filiere_nom, cours_nom, credits, volume = [val.strip() for val in row[:4]]
+                            row_vals = [val.strip() for val in row]
+                            filiere_nom = row_vals[0]
+                            cours_nom = row_vals[1]
+                            credits = row_vals[2]
+                            volume = row_vals[3]
+                            niveau = row_vals[4] if len(row_vals) >= 5 else None
                             
                             filiere = None
                             if filiere_nom:
                                 filiere, _ = Filiere.objects.get_or_create(nom=filiere_nom)
                                 
-                            if Cours.objects.filter(nom=cours_nom, id_filiere=filiere).exists():
+                            if Cours.objects.filter(nom=cours_nom, id_filiere=filiere, niveau=niveau).exists():
                                 continue
                                 
                             Cours.objects.create(
                                 id_filiere=filiere,
                                 nom=cours_nom,
                                 credits=int(credits) if credits else None,
-                                volume_horaire=int(volume) if volume else None
+                                volume_horaire=int(volume) if volume else None,
+                                niveau=niveau
                             )
                             count += 1
                             
@@ -299,9 +311,9 @@ class FiliereAdmin(admin.ModelAdmin):
 
 @admin.register(Cours)
 class CoursAdmin(admin.ModelAdmin):
-    list_display = ('nom', 'id_filiere', 'credits', 'volume_horaire')
+    list_display = ('nom', 'id_filiere', 'niveau', 'credits', 'volume_horaire')
     search_fields = ('nom',)
-    list_filter = ('id_filiere',)
+    list_filter = ('id_filiere', 'niveau')
 
 @admin.register(SeanceCours)
 class SeanceCoursAdmin(admin.ModelAdmin):

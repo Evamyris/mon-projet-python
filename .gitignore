@@ -25,3 +25,11 @@ __pycache__/
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# Fichiers de média locaux (selfies, etc.)
+backend/media/
+
+# Fichiers de lancement et workspaces
+LANCEMENT_NGROK.txt
+*.code-workspace
+image.jpg

@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+
+{% block title %}Régularisation des Présences - IUC Admin{% endblock %}
+
+{% block content %}
+<div style="max-width: 1100px; margin: 0 auto; padding-bottom: 3rem;">
+
+    <!-- Header -->
+    <div style="margin-bottom: 2rem; display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+        <div>
+            <h1 style="font-size: 1.9rem;">Régularisation des Présences</h1>
+            <p style="color: var(--text-secondary); font-size: 0.92rem;">
+                Correction manuelle des émargements oubliés — fenêtre limitée à <strong>48h</strong> après la séance.
+            </p>
+        </div>
+        <span class="badge" style="background: rgba(245,158,11,0.12); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3); font-size: 0.9rem; padding: 0.4rem 0.85rem; align-self: center;">
+            {{ regularisables|length }} en attente
+        </span>
+    </div>
+
+    <!-- Recherche -->
+    <form method="get" style="margin-bottom: 1.5rem; display: flex; gap: 0.75rem; flex-wrap: wrap;">
+        <input type="text" name="q" value="{{ search }}" placeholder="Rechercher par nom, prénom ou matricule..."
+            class="form-control" style="flex: 1; min-width: 240px;">
+        <button type="submit" class="btn btn-primary" style="padding: 0.6rem 1.25rem;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:0.35rem;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Rechercher
+        </button>
+        {% if search %}
+        <a href="{% url 'admin_regularisation_list' %}" class="btn btn-secondary" style="padding: 0.6rem 1rem;">Effacer</a>
+        {% endif %}
+    </form>
+
+    <!-- Alerte règle 48h -->
+    <div style="background: rgba(59,130,246,0.07); border: 1px solid rgba(59,130,246,0.25); border-radius: var(--border-radius-md); padding: 1rem 1.25rem; margin-bottom: 2rem; display: flex; gap: 0.75rem; align-items: flex-start;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:2px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <div style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.6;">
+            <strong style="color: var(--text-primary);">Règle 48h :</strong> Toute régularisation doit être effectuée dans les 
+            <strong>48 heures</strong> suivant la date de la séance (jusqu'à 23h59 + 48h).
+            Passé ce délai, la présence est définitivement verrouillée pour préserver l'intégrité des statistiques hebdomadaires.
+        </div>
+    </div>
+
+    <!-- ====== RÉGULARISABLES ====== -->
+    {% if regularisables %}
+    <div class="card" style="margin-bottom: 2rem; border-color: rgba(245,158,11,0.3);">
+        <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1.25rem;">
+            <div style="width: 10px; height: 10px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,0.2);"></div>
+            <h3 style="margin: 0; font-size: 1.05rem;">En attente de régularisation ({{ regularisables|length }})</h3>
+        </div>
+        <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                <thead>
+                    <tr style="border-bottom: 1px solid var(--bg-card-border); color: var(--text-secondary);">
+                        <th style="padding: 0.75rem 1rem;">Étudiant</th>
+                        <th style="padding: 0.75rem 1rem;">Cours / Date</th>
+                        <th style="padding: 0.75rem 1rem;">Manque</th>
+                        <th style="padding: 0.75rem 1rem;">Arrivée enreg.</th>
+                        <th style="padding: 0.75rem 1rem;">Départ enreg.</th>
+                        <th style="padding: 0.75rem 1rem; text-align: center;">Délai restant</th>
+                        <th style="padding: 0.75rem 1rem; text-align: right;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in regularisables %}
+                    <tr style="border-bottom: 1px solid var(--bg-card-border);">
+                        <td style="padding: 1rem;">
+                            <strong style="color: var(--text-primary);">{{ p.id_etudiant.id.prenom }} {{ p.id_etudiant.id.nom }}</strong><br>
+                            <span style="font-size: 0.78rem; color: var(--text-muted); font-family: monospace;">{{ p.id_etudiant.matricule }}</span>
+                        </td>
+                        <td style="padding: 1rem;">
+                            <span style="font-weight: 500;">{{ p.id_seance_cours.id_cours.nom }}</span><br>
+                            <span style="font-size: 0.8rem; color: var(--text-secondary);">{{ p.id_seance_cours.date|date:"d/m/Y" }}</span>
+                        </td>
+                        <td style="padding: 1rem;">
+                            {% if p.manque_arrivee and p.manque_depart %}
+                                <span class="badge badge-danger">Arrivée + Départ</span>
+                            {% elif p.manque_arrivee %}
+                                <span class="badge badge-danger">Arrivée manquante</span>
+                            {% else %}
+                                <span class="badge badge-warning">Départ manquant</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 1rem;">
+                            {% if p.heure_arrivee %}
+                                <span style="color: var(--success); font-weight: 600;">{{ p.heure_arrivee|time:"H:i" }}</span>
+                            {% else %}
+                                <span style="color: var(--text-muted);">--:--</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 1rem;">
+                            {% if p.heure_depart %}
+                                <span style="color: var(--success); font-weight: 600;">{{ p.heure_depart|time:"H:i" }}</span>
+                            {% else %}
+                                <span style="color: var(--text-muted);">--:--</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 1rem; text-align: center;">
+                            {% if p.heures_restantes > 8 %}
+                                <span class="badge badge-success" style="font-size: 0.75rem;">{{ p.heures_restantes|floatformat:0 }}h restantes</span>
+                            {% elif p.heures_restantes > 2 %}
+                                <span class="badge badge-warning" style="font-size: 0.75rem;">{{ p.heures_restantes|floatformat:0 }}h restantes</span>
+                            {% else %}
+                                <span class="badge badge-danger" style="font-size: 0.75rem;">{{ p.heures_restantes|floatformat:1 }}h restante !</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 1rem; text-align: right;">
+                            <a href="{% url 'admin_regulariser_presence' p.id %}" class="btn btn-primary" style="padding: 0.35rem 0.85rem; font-size: 0.82rem;">
+                                Régulariser
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% else %}
+    <div class="card" style="text-align: center; padding: 3rem; margin-bottom: 2rem; border-color: rgba(16,185,129,0.2);">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin: 0 auto 1rem auto; display: block;"><polyline points="20 6 9 17 4 12"/></svg>
+        <h3 style="color: var(--success); margin-bottom: 0.5rem;">Aucune régularisation en attente</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">Toutes les présences récentes sont complètes.</p>
+    </div>
+    {% endif %}
+
+    <!-- ====== EXPIRÉES ====== -->
+    {% if expirees %}
+    <details>
+        <summary style="cursor: pointer; padding: 0.85rem 1.25rem; background: var(--bg-card); border: 1px solid var(--bg-card-border); border-radius: var(--border-radius-md); display: flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); font-size: 0.88rem; list-style: none;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Délai expiré — {{ expirees|length }} présence{{ expirees|length|pluralize }} verrouillée{{ expirees|length|pluralize }} (archivées)
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-left: auto;"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="card" style="border-top-left-radius:0; border-top-right-radius:0; border-top:none; margin-top:-4px; opacity: 0.7;">
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+                <thead>
+                    <tr style="border-bottom: 1px solid var(--bg-card-border); color: var(--text-muted);">
+                        <th style="padding: 0.6rem 1rem;">Étudiant</th>
+                        <th style="padding: 0.6rem 1rem;">Cours / Date</th>
+                        <th style="padding: 0.6rem 1rem;">Manque</th>
+                        <th style="padding: 0.6rem 1rem; text-align: center;">Statut</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in expirees %}
+                    <tr style="border-bottom: 1px solid var(--bg-card-border);">
+                        <td style="padding: 0.75rem 1rem;">{{ p.id_etudiant.id.prenom }} {{ p.id_etudiant.id.nom }} <span style="color:var(--text-muted); font-size:0.78rem; font-family:monospace;">({{ p.id_etudiant.matricule }})</span></td>
+                        <td style="padding: 0.75rem 1rem;">{{ p.id_seance_cours.id_cours.nom }} — {{ p.id_seance_cours.date|date:"d/m/Y" }}</td>
+                        <td style="padding: 0.75rem 1rem;">
+                            {% if p.manque_arrivee and p.manque_depart %}Arrivée + Départ
+                            {% elif p.manque_arrivee %}Arrivée
+                            {% else %}Départ{% endif %}
+                        </td>
+                        <td style="padding: 0.75rem 1rem; text-align: center;">
+                            <span class="badge" style="background: rgba(100,116,139,0.12); color: #64748b; border: 1px solid rgba(100,116,139,0.2); font-size:0.72rem;">🔒 Verrouillé</span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+    {% endif %}
+
+</div>
+{% endblock %}

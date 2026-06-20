@@ -35,7 +35,7 @@
                     <select name="cours" id="cours" class="form-control" required style="cursor: pointer;">
                         <option value="" disabled selected>-- Choisir un cours --</option>
                         {% for cours in cours_list %}
-                            <option value="{{ cours.id }}">{{ cours.nom }} ({{ cours.id_filiere.nom }})</option>
+                            <option value="{{ cours.id }}">{{ cours.nom }} ({{ cours.id_filiere.nom }}{% if cours.niveau %} - {{ cours.niveau }}{% endif %})</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -49,6 +49,18 @@
                             <option value="{{ salle.id }}">{{ salle.nom }} (Capacité: {{ salle.effectif }})</option>
                         {% endfor %}
                     </select>
+                </div>
+
+                <!-- Scheduled Start Time -->
+                <div class="form-group">
+                    <label for="heure_debut_prevue" class="form-label">Heure de début prévue</label>
+                    <input type="time" name="heure_debut_prevue" id="heure_debut_prevue" class="form-control" required style="cursor: pointer;">
+                </div>
+
+                <!-- Scheduled End Time -->
+                <div class="form-group">
+                    <label for="heure_fin_prevue" class="form-label">Heure de fin prévue</label>
+                    <input type="time" name="heure_fin_prevue" id="heure_fin_prevue" class="form-control" required style="cursor: pointer;">
                 </div>
 
                 <div style="background-color: var(--primary-light); border: 1px solid rgba(59, 130, 246, 0.15); border-radius: var(--border-radius-sm); padding: 1rem; margin-top: 1rem;">
@@ -123,6 +135,17 @@
         const submitBtn = document.getElementById('btn-submit');
 
         let localStream = null;
+
+        // Préremplir les heures prévues par défaut (maintenant et maintenant + 2h)
+        const now = new Date();
+        const hoursDebut = String(now.getHours()).padStart(2, '0');
+        const minutesDebut = String(now.getMinutes()).padStart(2, '0');
+        document.getElementById('heure_debut_prevue').value = `${hoursDebut}:${minutesDebut}`;
+        
+        const end = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+        const hoursFin = String(end.getHours()).padStart(2, '0');
+        const minutesFin = String(end.getMinutes()).padStart(2, '0');
+        document.getElementById('heure_fin_prevue').value = `${hoursFin}:${minutesFin}`;
 
         // Demander l'accès à la caméra
         navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } })

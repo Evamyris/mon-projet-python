@@ -3,9 +3,17 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- viewport avec support des encoches iPhone (safe-area-inset) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Application intelligente de suivi des assiduités pour l'IUC - Institut Universitaire de la Côte.">
     <meta name="author" content="IUC DevTeam">
+    <!-- Couleur de la barre d'état sur Android Chrome et iOS Safari -->
+    <meta name="theme-color" content="#0b0f19">
+    <!-- PWA iOS : plein écran et icône sur l'écran d'accueil -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="IUC Présence">
+    <meta name="mobile-web-app-capable" content="yes">
     <title>{% block title %}IUC Présence{% endblock %}</title>
     
     <!-- Premium Fonts -->
@@ -27,10 +35,7 @@
     <header id="app-header">
         <div class="container navbar">
             <a href="{% url 'home' %}" class="logo" id="logo-link">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="stroke: var(--primary); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;">
-                    <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
-                    <path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5"/>
-                </svg>
+                <img src="{% static 'images/iuc.jpg' %}" alt="Logo IUC" class="logo-img">
                 <span>IUC<strong>Présence</strong></span>
             </a>
             <nav id="main-navigation">
@@ -45,10 +50,12 @@
                         {% endif %}
                         {% if user.role == 'administrateur' %}
                             <li><a href="{% url 'vue_analyse_decrochage' %}" class="nav-link" id="nav-analyses">Analyses</a></li>
+                            <li><a href="{% url 'admin_regularisation_list' %}" class="nav-link" id="nav-regularisation">Régularisations</a></li>
                             <li><a href="{% url 'vue_vacations' %}" class="nav-link" id="nav-vacations">Vacations</a></li>
                             <li><a href="{% url 'admin_audit_log' %}" class="nav-link" id="nav-audit">Journal d'Audit</a></li>
                             <li><a href="{% url 'admin:index' %}" class="nav-link" id="nav-admin">Administration</a></li>
                         {% endif %}
+                        <li><a href="{% url 'profil_view' %}" class="nav-link" id="nav-profil">Mon Profil</a></li>
                         <li>
                             <form action="{% url 'logout' %}" method="post" style="display:inline;">
                                 {% csrf_token %}
@@ -61,7 +68,7 @@
                 </ul>
             </nav>
             <button class="menu-btn" id="mobile-menu-toggle" aria-label="Ouvrir le menu">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap: round; stroke-linejoin: round;">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="3" y1="12" x2="21" y2="12"></line>
                     <line x1="3" y1="6" x2="21" y2="6"></line>
                     <line x1="3" y1="18" x2="21" y2="18"></line>
@@ -102,9 +109,15 @@
     <!-- Footer -->
     {% block footer %}
     <footer id="app-footer">
-        <div class="container">
-            <p>&copy; 2026 Institut Universitaire de la Côte (IUC). Tous droits réservés.</p>
-            <p style="font-size: 0.75rem; margin-top: 0.25rem; color: var(--text-muted);">Application de Suivi Intelligent des Assiduités - Version 1.0 (Web Fullstack)</p>
+        <div class="container" style="display: flex; flex-direction: column; align-items: center; gap: 1rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <img src="{% static 'images/iuc.jpg' %}" alt="IUC Logo" style="height: 30px; width: 30px; object-fit: contain; border-radius: var(--border-radius-sm); background-color: #ffffff; padding: 2px; border: 1px solid var(--bg-card-border);">
+                <span style="font-family: var(--font-heading); font-weight: 700; color: var(--text-primary); font-size: 1.1rem;">IUC<strong>Présence</strong></span>
+            </div>
+            <div style="text-align: center;">
+                <p>&copy; 2026 Institut Universitaire de la Côte (IUC). Tous droits réservés.</p>
+                <p style="font-size: 0.75rem; margin-top: 0.25rem; color: var(--text-muted);">Application de Suivi Intelligent des Assiduités - Version 1.0 (Web Fullstack)</p>
+            </div>
         </div>
     </footer>
     {% endblock %}

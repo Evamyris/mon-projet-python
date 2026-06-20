@@ -1,0 +1,161 @@
+{% extends "admin/index.html" %}
+{% load i18n %}
+
+{% block extrastyle %}
+{{ block.super }}
+<!-- Font Awesome 6 Free -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+    /* ====== IUC SHORTCUTS BLOCK ====== */
+    #iuc-shortcuts {
+        margin-top: 2.5rem;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #iuc-shortcuts .iuc-header {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        background: linear-gradient(135deg, #1e3a5f 0%, #2e6da4 100%);
+        color: #fff;
+        padding: 0.8rem 1.4rem;
+        border-radius: 6px 6px 0 0;
+        font-size: 1rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+
+    #iuc-shortcuts .iuc-header i {
+        font-size: 1.1rem;
+        opacity: 0.85;
+    }
+
+    #iuc-shortcuts .iuc-grid-wrapper {
+        background: #f8fafc;
+        border: 1px solid #dce3eb;
+        border-top: none;
+        border-radius: 0 0 6px 6px;
+        padding: 1.4rem;
+    }
+
+    #iuc-shortcuts .iuc-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 0.9rem;
+    }
+
+    /* Desktop large: 5 columns */
+    @media (max-width: 1280px) {
+        #iuc-shortcuts .iuc-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 900px) {
+        #iuc-shortcuts .iuc-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+        #iuc-shortcuts .iuc-grid { grid-template-columns: 1fr; }
+    }
+
+    #iuc-shortcuts .iuc-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.6rem;
+        padding: 1.3rem 0.8rem;
+        border-radius: 8px;
+        text-decoration: none !important;
+        color: #fff !important;
+        font-weight: 700;
+        font-size: 0.82rem;
+        text-align: center;
+        line-height: 1.35;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        cursor: pointer;
+    }
+
+    #iuc-shortcuts .iuc-card:hover {
+        transform: translateY(-3px);
+        filter: brightness(1.06);
+    }
+
+    #iuc-shortcuts .iuc-card:active {
+        transform: translateY(0);
+    }
+
+    #iuc-shortcuts .iuc-card i {
+        font-size: 1.75rem;
+        display: block;
+    }
+
+    #iuc-shortcuts .iuc-card .card-label {
+        font-size: 0.85rem;
+        font-weight: 700;
+    }
+
+    #iuc-shortcuts .iuc-card .card-sub {
+        font-size: 0.72rem;
+        font-weight: 400;
+        opacity: 0.88;
+    }
+
+    /* Card colors */
+    .iuc-card-orange  { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 3px 10px rgba(245,158,11,0.35); }
+    .iuc-card-blue    { background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 3px 10px rgba(59,130,246,0.35); }
+    .iuc-card-slate   { background: linear-gradient(135deg, #64748b, #475569); box-shadow: 0 3px 10px rgba(100,116,139,0.3); }
+    .iuc-card-green   { background: linear-gradient(135deg, #10b981, #059669); box-shadow: 0 3px 10px rgba(16,185,129,0.35); }
+    .iuc-card-purple  { background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 3px 10px rgba(139,92,246,0.35); }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- IUC Raccourcis -->
+<div id="iuc-shortcuts">
+    <div class="iuc-header">
+        <i class="fa-solid fa-graduation-cap"></i>
+        Interface IUC Présence &mdash; Raccourcis rapides
+    </div>
+    <div class="iuc-grid-wrapper">
+        <div class="iuc-grid">
+
+            <!-- Régularisations -->
+            <a href="/admin-iuc/regularisation/" class="iuc-card iuc-card-orange">
+                <i class="fa-solid fa-clipboard-list"></i>
+                <span class="card-label">Régularisations</span>
+                <span class="card-sub">Émargements incomplets</span>
+            </a>
+
+            <!-- Analyses -->
+            <a href="/admin-iuc/analyses/" class="iuc-card iuc-card-blue">
+                <i class="fa-solid fa-chart-line"></i>
+                <span class="card-label">Analyses</span>
+                <span class="card-sub">Décrochage scolaire</span>
+            </a>
+
+            <!-- Journal d'Audit -->
+            <a href="/admin-iuc/audit/" class="iuc-card iuc-card-slate">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span class="card-label">Journal d'Audit</span>
+                <span class="card-sub">Traçabilité complète</span>
+            </a>
+
+            <!-- Geofencing GPS -->
+            <a href="/admin-iuc/geofencing/" class="iuc-card iuc-card-green">
+                <i class="fa-solid fa-location-dot"></i>
+                <span class="card-label">Geofencing GPS</span>
+                <span class="card-sub">Configuration des salles</span>
+            </a>
+
+            <!-- Vacations -->
+            <a href="/dashboard/enseignant/vacations/" class="iuc-card iuc-card-purple">
+                <i class="fa-solid fa-briefcase"></i>
+                <span class="card-label">Vacations</span>
+                <span class="card-sub">Heures enseignants</span>
+            </a>
+
+        </div>
+    </div>
+</div>
+
+{{ block.super }}
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+
+{% block title %}Régulariser Présence - {{ etudiant.id.prenom }} {{ etudiant.id.nom }} - IUC Admin{% endblock %}
+
+{% block content %}
+<div style="max-width: 650px; margin: 0 auto; padding-bottom: 3rem;">
+    
+    <!-- Breadcrumbs / Back Link -->
+    <a href="{% url 'admin_regularisation_list' %}" style="font-size: 0.9rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 1.5rem; text-decoration: none; transition: var(--transition-fast);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Retour aux régularisations
+    </a>
+
+    <!-- Header -->
+    <div style="margin-bottom: 2rem;">
+        <h1 style="font-size: 1.85rem; margin-bottom: 0.5rem;">Régulariser un Émargement</h1>
+        <p style="color: var(--text-secondary); font-size: 0.92rem;">
+            Ajustement manuel des heures de pointage pour l'étudiant <strong>{{ etudiant.id.prenom }} {{ etudiant.id.nom }}</strong>.
+        </p>
+    </div>
+
+    <!-- Status Alert Card (Countdown or Expired) -->
+    {% if delai_expire %}
+    <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: var(--border-radius-md); padding: 1.25rem; margin-bottom: 1.75rem; display: flex; gap: 0.75rem; align-items: flex-start;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:2px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <div>
+            <strong style="color: var(--danger); font-size: 0.95rem; display: block; margin-bottom: 0.25rem;">Délai de régularisation expiré (Verrouillé)</strong>
+            <span style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.5;">
+                Le délai de 48 heures (se terminant le {{ deadline|date:"d/m/Y à H:i" }}) pour modifier cette présence est dépassé. La modification est verrouillée pour préserver l'intégrité des statistiques.
+            </span>
+        </div>
+    </div>
+    {% else %}
+    <div style="background: rgba(245, 158, 11, 0.07); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: var(--border-radius-md); padding: 1.25rem; margin-bottom: 1.75rem; display: flex; gap: 0.75rem; align-items: flex-start;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; margin-top:2px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <div>
+            <strong style="color: #f59e0b; font-size: 0.95rem; display: block; margin-bottom: 0.25rem;">Délai de régularisation en cours</strong>
+            <span style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.5;">
+                Il reste <strong style="color: var(--text-primary);">{{ heures_restantes|floatformat:1 }} heures</strong> pour effectuer cette opération. La modification sera automatiquement verrouillée le <strong>{{ deadline|date:"d/m/Y à H:i" }}</strong>.
+            </span>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Info Card (Student & Session Info) -->
+    <div class="card" style="margin-bottom: 1.75rem; background: rgba(30, 41, 59, 0.4); border-color: var(--bg-card-border);">
+        <h3 style="margin-bottom: 1.25rem; font-size: 1.05rem; display: flex; align-items: center; gap: 0.5rem; color: var(--text-primary);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+            Détails de la présence
+        </h3>
+        
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.25rem; font-size: 0.9rem;">
+            <div>
+                <p style="color: var(--text-secondary); margin-bottom: 0.3rem;">Étudiant</p>
+                <p style="font-weight: 600; color: var(--text-primary); margin: 0;">{{ etudiant.id.prenom }} {{ etudiant.id.nom }}</p>
+                <p style="font-family: monospace; font-size: 0.8rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">Matricule: {{ etudiant.matricule }}</p>
+                <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0.2rem 0 0 0;">Filière: {{ etudiant.id_filiere.nom }} (Niveau {{ etudiant.niveau }})</p>
+            </div>
+            <div>
+                <p style="color: var(--text-secondary); margin-bottom: 0.3rem;">Séance & Cours</p>
+                <p style="font-weight: 600; color: var(--text-primary); margin: 0;">{{ seance.id_cours.nom }}</p>
+                <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0.2rem 0 0 0;">Date: {{ seance.date|date:"d/m/Y" }}</p>
+                <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0.2rem 0 0 0;">Enseignant: Prof. {{ seance.id_enseignant.id.prenom }} {{ seance.id_enseignant.id.nom }}</p>
+                <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">Horaire prévu: {{ seance.heure_debut_prevue|time:"H:i" }} - {{ seance.heure_fin_prevue|time:"H:i" }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form Form-Card -->
+    <div class="card">
+        <form method="post" action="{% url 'admin_regulariser_presence' presence.id %}" id="regularisation-form">
+            {% csrf_token %}
+
+            <h3 style="margin-bottom: 1.5rem; font-size: 1.05rem; color: var(--text-primary);">Ajustement des émargements</h3>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.5rem;">
+                
+                <div class="form-group">
+                    <label for="heure_arrivee" class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
+                        <span>Heure d'Arrivée (Début)</span>
+                        {% if presence.heure_arrivee %}
+                        <span style="color: var(--success); font-size: 0.75rem; font-weight: 600;">Enregistré: {{ presence.heure_arrivee|time:"H:i" }}</span>
+                        {% else %}
+                        <span style="color: var(--danger); font-size: 0.75rem; font-weight: 600;">Manquant</span>
+                        {% endif %}
+                    </label>
+                    <input type="time" name="heure_arrivee" id="heure_arrivee" class="form-control" 
+                           value="{% if presence.heure_arrivee %}{{ presence.heure_arrivee|time:'H:i' }}{% endif %}"
+                           {% if delai_expire %}disabled style="opacity: 0.6; cursor: not-allowed;"{% endif %}>
+                </div>
+
+                <div class="form-group">
+                    <label for="heure_depart" class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
+                        <span>Heure de Départ (Fin)</span>
+                        {% if presence.heure_depart %}
+                        <span style="color: var(--success); font-size: 0.75rem; font-weight: 600;">Enregistré: {{ presence.heure_depart|time:"H:i" }}</span>
+                        {% else %}
+                        <span style="color: var(--danger); font-size: 0.75rem; font-weight: 600;">Manquant</span>
+                        {% endif %}
+                    </label>
+                    <input type="time" name="heure_depart" id="heure_depart" class="form-control" 
+                           value="{% if presence.heure_depart %}{{ presence.heure_depart|time:'H:i' }}{% endif %}"
+                           {% if delai_expire %}disabled style="opacity: 0.6; cursor: not-allowed;"{% endif %}>
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 2rem;">
+                <label for="motif" class="form-label">Motif de la régularisation (Obligatoire)</label>
+                <textarea name="motif" id="motif" class="form-control" rows="3" required placeholder="Ex: Étudiant sans téléphone, problème technique GPS, émargement oublié au départ..." {% if delai_expire %}disabled style="opacity: 0.6; cursor: not-allowed;"{% endif %}></textarea>
+                <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.35rem;">
+                    Ce motif sera consigné dans le journal d'audit administratif à des fins de traçabilité.
+                </p>
+            </div>
+
+            {% if delai_expire %}
+            <button type="button" class="btn btn-secondary btn-block" disabled style="cursor: not-allowed; opacity: 0.6; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Régularisation Verrouillée (Délai Dépassé)
+            </button>
+            {% else %}
+            <button type="submit" class="btn btn-primary btn-block" style="background: linear-gradient(135deg, var(--primary), var(--secondary)); border-color: transparent; font-weight: 600; box-shadow: var(--shadow-glow); display: flex; align-items: center; justify-content: center; gap: 0.5rem; transition: var(--transition-fast);">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                Enregistrer la Régularisation
+            </button>
+            {% endif %}
+        </form>
+    </div>
+
+</div>
+{% endblock %}

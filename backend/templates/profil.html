@@ -1,0 +1,205 @@
+{% extends 'base.html' %}
+
+{% block title %}Mon Profil - IUC Présence{% endblock %}
+
+{% block extra_head %}
+<style>
+.profile-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+}
+.profile-grid-margin {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+.profile-actions {
+    border-top: 1px solid var(--bg-card-border);
+    padding-top: 1.5rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+@media (max-width: 576px) {
+    .profile-grid, .profile-grid-margin {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    .profile-actions {
+        flex-direction: column-reverse;
+    }
+    .profile-actions .btn {
+        width: 100%;
+        padding: 0.85rem 1.5rem;
+    }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 650px; margin: 0 auto; padding-bottom: 3rem;">
+    
+    <!-- Header -->
+    <div style="margin-bottom: 2rem;">
+        {% if user.role == 'etudiant' %}
+            <a href="{% url 'dashboard_etudiant' %}" style="font-size: 0.9rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                Retour au tableau de bord
+            </a>
+        {% else %}
+            <a href="{% url 'dashboard_enseignant' %}" style="font-size: 0.9rem; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: 0.5rem;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+                Retour au tableau de bord
+            </a>
+        {% endif %}
+        <h1 style="font-size: 2rem;">Mon Profil Utilisateur</h1>
+        <p style="color: var(--text-secondary);">Gérez vos informations personnelles et académiques.</p>
+    </div>
+
+    <!-- Profile Form -->
+    <form method="post" action="{% url 'profil_view' %}" class="card" style="border-color: rgba(59, 130, 246, 0.2); display: flex; flex-direction: column; gap: 1.75rem; padding: 2rem;">
+        {% csrf_token %}
+        
+        <!-- Role Badge -->
+        <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--bg-card-border); padding-bottom: 1rem;">
+            <span style="font-size: 0.9rem; color: var(--text-muted);">Type de compte :</span>
+            <span class="badge {% if user.role == 'etudiant' %}badge-success{% else %}badge-primary{% endif %}" style="font-size: 0.8rem; padding: 0.25rem 0.75rem;">
+                {% if user.role == 'etudiant' %}Étudiant{% else %}Enseignant{% endif %}
+            </span>
+        </div>
+
+        <!-- Section: General Information -->
+        <div>
+            <h3 style="font-size: 1.15rem; margin-bottom: 1rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                Informations Générales
+            </h3>
+            
+            <div class="profile-grid-margin">
+                <!-- Nom -->
+                <div class="form-group">
+                    <label for="nom" class="form-label">Nom <span style="color: var(--danger);">*</span></label>
+                    <input type="text" name="nom" id="nom" class="form-control" value="{{ user.nom }}" required>
+                </div>
+                <!-- Prenom -->
+                <div class="form-group">
+                    <label for="prenom" class="form-label">Prénom <span style="color: var(--danger);">*</span></label>
+                    <input type="text" name="prenom" id="prenom" class="form-control" value="{{ user.prenom }}" required>
+                </div>
+            </div>
+
+            <div class="profile-grid">
+                <!-- Email -->
+                <div class="form-group">
+                    <label for="email" class="form-label">Adresse Email <span style="color: var(--danger);">*</span></label>
+                    <input type="email" name="email" id="email" class="form-control" value="{{ user.email }}" required>
+                </div>
+                <!-- Phone -->
+                <div class="form-group">
+                    <label for="phone" class="form-label">Téléphone</label>
+                    <input type="text" name="phone" id="phone" class="form-control" value="{{ user.numero_telephone|default:'' }}" placeholder="Ex: +237 6xx xxx xxx">
+                </div>
+            </div>
+        </div>
+
+        {% if user.role == 'etudiant' and etudiant %}
+            <!-- Section: Student Academic Information -->
+            <div style="border-top: 1px solid var(--bg-card-border); padding-top: 1.5rem;">
+                <h3 style="font-size: 1.15rem; margin-bottom: 1rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    Informations Académiques (IUC)
+                </h3>
+                
+                <!-- Matricule -->
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label for="matricule" class="form-label">Matricule Étudiant <span style="color: var(--danger);">*</span></label>
+                    <input type="text" name="matricule" id="matricule" class="form-control" value="{{ etudiant.matricule }}" required style="font-family: monospace; letter-spacing: 0.05em;">
+                </div>
+
+                <div class="profile-grid">
+                    <!-- Filière (Classe) -->
+                    <div class="form-group">
+                        <label for="filiere" class="form-label">Classe / Filière <span style="color: var(--danger);">*</span></label>
+                        <select name="filiere" id="filiere" class="form-control" required style="cursor: pointer;">
+                            {% for fil in filieres_list %}
+                                <option value="{{ fil.id }}" {% if etudiant.id_filiere.id == fil.id %}selected{% endif %}>
+                                    {{ fil.nom }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Niveau -->
+                    <div class="form-group">
+                        <label for="niveau" class="form-label">Niveau d'études</label>
+                        <select name="niveau" id="niveau" class="form-control" style="cursor: pointer;">
+                            <option value="Licence 1" {% if etudiant.niveau == 'Licence 1' %}selected{% endif %}>Licence 1</option>
+                            <option value="Licence 2" {% if etudiant.niveau == 'Licence 2' %}selected{% endif %}>Licence 2</option>
+                            <option value="Licence 3" {% if etudiant.niveau == 'Licence 3' %}selected{% endif %}>Licence 3</option>
+                            <option value="Master 1" {% if etudiant.niveau == 'Master 1' %}selected{% endif %}>Master 1</option>
+                            <option value="Master 2" {% if etudiant.niveau == 'Master 2' %}selected{% endif %}>Master 2</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Carte étudiante / QR Code de secours -->
+            <div style="border-top: 1px solid var(--bg-card-border); padding-top: 1.5rem; display: flex; flex-direction: column; align-items: center; gap: 1rem; text-align: center;">
+                <h3 style="font-size: 1.15rem; margin-bottom: 0.25rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem; width: 100%; justify-content: flex-start; text-align: left;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                    QR Code de ma Carte Étudiante
+                </h3>
+                <p style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45; text-align: left; width: 100%;">
+                    Ce code QR correspond à votre matricule étudiant (<strong>{{ etudiant.matricule }}</strong>). Il peut être scanné pour valider votre présence en cours si vous n'avez pas votre carte physique.
+                </p>
+                <div style="background: white; padding: 1rem; border-radius: var(--border-radius-md); box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid var(--bg-card-border);">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data={{ card_qr_url|urlencode }}" alt="QR Code Matricule" style="display: block; width: 150px; height: 150px;">
+                </div>
+            </div>
+        {% elif user.role == 'enseignant' and enseignant %}
+            <!-- Section: Teacher Information -->
+            <div style="border-top: 1px solid var(--bg-card-border); padding-top: 1.5rem;">
+                <h3 style="font-size: 1.15rem; margin-bottom: 1rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    Informations Enseignant
+                </h3>
+                
+                <!-- Code Prof -->
+                <div class="form-group" style="margin-bottom: 1.25rem;">
+                    <label for="code" class="form-label">Code Enseignant <span style="color: var(--danger);">*</span></label>
+                    <input type="text" name="code" id="code" class="form-control" value="{{ enseignant.code }}" required style="font-family: monospace;">
+                </div>
+
+                <div class="profile-grid">
+                    <!-- Spécialité -->
+                    <div class="form-group">
+                        <label for="specialite" class="form-label">Spécialité</label>
+                        <input type="text" name="specialite" id="specialite" class="form-control" value="{{ enseignant.specialite|default:'' }}">
+                    </div>
+
+                    <!-- Grade -->
+                    <div class="form-group">
+                        <label for="grade" class="form-label">Grade</label>
+                        <input type="text" name="grade" id="grade" class="form-control" value="{{ enseignant.grade|default:'' }}">
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+
+        <!-- Actions -->
+        <div class="profile-actions">
+            {% if user.role == 'etudiant' %}
+                <a href="{% url 'dashboard_etudiant' %}" class="btn btn-secondary" style="padding: 0.75rem 1.5rem;">Annuler</a>
+            {% else %}
+                <a href="{% url 'dashboard_enseignant' %}" class="btn btn-secondary" style="padding: 0.75rem 1.5rem;">Annuler</a>
+            {% endif %}
+            <button type="submit" class="btn btn-primary" style="padding: 0.75rem 2rem;">
+                Enregistrer les modifications
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

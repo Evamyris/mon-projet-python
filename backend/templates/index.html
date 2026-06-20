@@ -1,87 +1,355 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block title %}Accueil - IUC Présence{% endblock %}
 
 {% block content %}
-<div class="welcome-hero animate-fade-in" style="text-align: center; max-width: 800px; margin: 2rem auto 4rem auto;">
-    <h1 style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #ffffff 30%, var(--primary) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
-        Suivi Intelligent des Assiduités
-    </h1>
-    <p style="color: var(--text-secondary); font-size: 1.15rem; margin-bottom: 2.5rem;">
-        Bienvenue sur la plateforme officielle de pointage et d'assiduité de l'<strong>Institut Universitaire de la Côte (IUC)</strong>. Un système moderne, rapide et sécurisé pour valider votre présence en cours.
-    </p>
-    <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
-        <a href="{% url 'login' %}" class="btn btn-primary" id="btn-get-started">
-            Se connecter pour pointer
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-        </a>
-        <a href="#features-section" class="btn btn-secondary" id="btn-discover">
-            Découvrir le système
-        </a>
+<!-- Premium styles custom for the home page -->
+<style>
+    .home-section {
+        margin-top: 5rem;
+    }
+    .section-title {
+        text-align: center;
+        margin-bottom: 3.5rem;
+        position: relative;
+    }
+    .section-title h2 {
+        font-size: 2.2rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+        background: linear-gradient(135deg, #ffffff 40%, var(--primary) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+    .section-title p {
+        color: var(--text-secondary);
+        font-size: 1rem;
+        max-width: 600px;
+        margin: 0 auto;
+    }
+    
+    /* Timeline styles (Simple explanation) */
+    .timeline-container {
+        position: relative;
+        max-width: 1000px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2.5rem;
+    }
+    .timeline-card {
+        background: var(--bg-card);
+        border: 1px solid var(--bg-card-border);
+        border-radius: var(--border-radius-md);
+        padding: 2.5rem 2rem;
+        text-align: center;
+        position: relative;
+        transition: var(--transition-normal);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        box-shadow: var(--shadow-sm);
+    }
+    .timeline-card:hover {
+        transform: translateY(-5px);
+        border-color: rgba(59, 130, 246, 0.25);
+        box-shadow: var(--shadow-md), 0 10px 30px rgba(59, 130, 246, 0.1);
+    }
+    .step-number {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--primary), var(--secondary));
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-heading);
+        font-weight: 700;
+        font-size: 1.1rem;
+        margin-bottom: 1.5rem;
+        box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+    }
+    .timeline-card h3 {
+        font-size: 1.25rem;
+        margin-bottom: 0.75rem;
+        color: var(--text-primary);
+    }
+    .timeline-card p {
+        color: var(--text-secondary);
+        font-size: 0.92rem;
+        line-height: 1.6;
+    }
+    
+    /* Spaces / Roles cards layout */
+    .spaces-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2rem;
+        margin-top: 2rem;
+    }
+    .space-card {
+        border-radius: var(--border-radius-md);
+        padding: 2.5rem 2rem;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .space-header {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+    }
+    .space-icon-box {
+        width: 50px;
+        height: 50px;
+        border-radius: var(--border-radius-sm);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .space-title {
+        font-size: 1.4rem;
+        font-weight: 700;
+        margin: 0;
+    }
+    .space-card ul {
+        list-style: none;
+        padding: 0;
+        margin: 0 0 2rem 0;
+    }
+    .space-card li {
+        color: var(--text-secondary);
+        font-size: 0.95rem;
+        margin-bottom: 0.75rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        line-height: 1.5;
+    }
+    .space-card li svg {
+        flex-shrink: 0;
+        margin-top: 3px;
+    }
+    
+    /* Stats banner */
+    .stats-banner {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 2rem;
+        background: linear-gradient(135deg, rgba(23, 28, 41, 0.45) 0%, rgba(15, 23, 42, 0.6) 100%);
+        border: 1px solid var(--bg-card-border);
+        border-radius: var(--border-radius-lg);
+        padding: 3rem 2rem;
+        margin-top: 5rem;
+        text-align: center;
+        box-shadow: var(--shadow-sm);
+    }
+    .stat-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+    }
+    .stat-icon {
+        color: var(--primary);
+        margin-bottom: 1rem;
+    }
+    .stat-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--text-primary);
+        margin-bottom: 0.5rem;
+    }
+    .stat-desc {
+        color: var(--text-secondary);
+        font-size: 0.9rem;
+        max-width: 250px;
+        line-height: 1.5;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 992px) {
+        .timeline-container, .spaces-grid {
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+        .stats-banner {
+            grid-template-columns: 1fr;
+            gap: 3rem;
+            padding: 3rem 1.5rem;
+        }
+    }
+</style>
+
+<!-- Hero Section -->
+<div class="hero-grid animate-fade-in">
+    <div class="hero-text-side">
+        <div class="tagline">
+            <img src="{% static 'images/iuc.jpg' %}" alt="IUC Logo" style="height: 20px; width: 20px; object-fit: contain; border-radius: 4px; background-color: #ffffff;">
+            <span>Plateforme Officielle IUC</span>
+        </div>
+        <h1 style="margin-bottom: 1.5rem; background: linear-gradient(135deg, #ffffff 30%, var(--primary) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: left; line-height: 1.2;">
+            Votre présence en cours, validée en un instant
+        </h1>
+        <p style="color: var(--text-secondary); font-size: 1.15rem; margin-bottom: 2.5rem; text-align: left; line-height: 1.6;">
+            Bienvenue sur la plateforme officielle de suivi de présence de l'<strong>Institut Universitaire de la Côte</strong>. Un système simple, moderne et sécurisé pour faciliter la vie des étudiants et des enseignants.
+        </p>
+        <div style="display: flex; gap: 1rem; justify-content: flex-start; flex-wrap: wrap;">
+            <a href="{% url 'login' %}" class="btn btn-primary" id="btn-get-started" style="padding: 0.85rem 2rem; font-size: 1rem; font-weight: 600; box-shadow: var(--shadow-glow);">
+                Se connecter pour pointer
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </a>
+            <a href="#how-it-works" class="btn btn-secondary" id="btn-discover" style="padding: 0.85rem 1.8rem; font-size: 1rem;">
+                Comment ça marche ?
+            </a>
+        </div>
+    </div>
+    <div class="hero-image-side animate-float">
+        <div class="hero-image-wrapper">
+            <img src="{% static 'images/image.jpg' %}?v=2" alt="IUC Campus Hero" class="hero-img">
+        </div>
     </div>
 </div>
 
-<section id="features-section" style="margin-top: 4rem;">
-    <h2 style="text-align: center; margin-bottom: 3rem; font-size: 1.75rem;">
-        Fonctionnalités Clés du Système Web
-    </h2>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem;">
-        <!-- Feature 1: GPS Geofencing -->
-        <div class="card" id="feat-geofence">
-            <div style="width: 48px; height: 48px; border-radius: var(--border-radius-sm); background-color: var(--primary-light); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-                    <circle cx="12" cy="10" r="3"/>
-                </svg>
+<!-- Simple Explanation Section for all users -->
+<section id="how-it-works" class="home-section animate-fade-in">
+    <div class="section-title">
+        <h2>Un système simple et transparent pour tous</h2>
+        <p>Pas besoin d'être un expert en informatique. Découvrez comment notre outil facilite votre quotidien à l'IUC.</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2.5rem; max-width: 1100px; margin: 0 auto 4rem auto;">
+        
+        <!-- Student benefit card -->
+        <div class="card" style="border-color: rgba(59, 130, 246, 0.15); display: flex; flex-direction: column; justify-content: space-between; padding: 2.5rem 2rem; border-radius: var(--border-radius-md); text-align: center; align-items: center;">
+            <div style="display: flex; flex-direction: column; align-items: center;">
+                <div style="width: 50px; height: 50px; border-radius: 50%; background: var(--primary-light); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                        <path d="M6 12v5c0 2 2.5 3 6 3s6-1 6-3v-5"/>
+                    </svg>
+                </div>
+                <h3 style="font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-primary);">Pour l'Étudiant</h3>
+                <h4 style="color: var(--primary); font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem;">"Zéro stress, présence garantie"</h4>
+                <p style="color: var(--text-secondary); font-size: 0.92rem; line-height: 1.6; margin-bottom: 2rem;">
+                    Affichez votre <strong>carte étudiante virtuelle</strong> sur votre téléphone en entrant en classe, ou scannez le code affiché par votre enseignant. Votre présence (arrivée et départ) est validée en une seconde. Plus de feuilles de présence raturées ou perdues.
+                </p>
             </div>
-            <h3 style="margin-bottom: 0.75rem;">Validation GPS</h3>
-            <p style="color: var(--text-secondary); font-size: 0.95rem;">
-                Vérification instantanée de votre présence physique dans le rayon de la salle de classe grâce à la géolocalisation HTML5 de votre navigateur mobile.
-            </p>
+            <a href="{% url 'login' %}" class="btn btn-secondary btn-block" style="border-color: rgba(59, 130, 246, 0.3); color: var(--primary);">Accéder à mon espace</a>
         </div>
 
-        <!-- Feature 2: QR Code Scan -->
-        <div class="card" id="feat-qrcode">
-            <div style="width: 48px; height: 48px; border-radius: var(--border-radius-sm); background-color: rgba(20, 184, 166, 0.15); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="3" width="7" height="7"/>
-                    <rect x="14" y="3" width="7" height="7"/>
-                    <rect x="14" y="14" width="7" height="7"/>
-                    <rect x="3" y="14" width="7" height="7"/>
-                </svg>
+        <!-- Teacher benefit card -->
+        <div class="card" style="border-color: rgba(20, 184, 166, 0.15); display: flex; flex-direction: column; justify-content: space-between; padding: 2.5rem 2rem; border-radius: var(--border-radius-md); text-align: center; align-items: center;">
+            <div style="display: flex; flex-direction: column; align-items: center;">
+                <div style="width: 50px; height: 50px; border-radius: 50%; background: rgba(20, 184, 166, 0.15); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                    </svg>
+                </div>
+                <h3 style="font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-primary);">Pour l'Enseignant</h3>
+                <h4 style="color: var(--secondary); font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem;">"Concentrez-vous sur le cours"</h4>
+                <p style="color: var(--text-secondary); font-size: 0.92rem; line-height: 1.6; margin-bottom: 2rem;">
+                    Prenez un selfie rapide pour lancer le cours et projetez le code QR au tableau. Les étudiants s'enregistrent eux-mêmes. Vous n'avez plus besoin de perdre 10 minutes à faire l'appel. Vous suivez et validez les présences en temps réel en toute simplicité.
+                </p>
             </div>
-            <h3 style="margin-bottom: 0.75rem;">Scan QR Code</h3>
-            <p style="color: var(--text-secondary); font-size: 0.95rem;">
-                Scannez le QR Code dynamique projeté par l'enseignant directement à l'aide de la caméra de votre téléphone, sans installer d'application tierce.
-            </p>
+            <a href="{% url 'login' %}" class="btn btn-secondary btn-block" style="border-color: rgba(20, 184, 166, 0.3); color: var(--secondary);">Accéder à mon espace</a>
         </div>
 
-        <!-- Feature 3: Liveness Selfie -->
-        <div class="card" id="feat-liveness">
-            <div style="width: 48px; height: 48px; border-radius: var(--border-radius-sm); background-color: rgba(16, 185, 129, 0.15); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-                    <circle cx="12" cy="13" r="4"/>
-                </svg>
+        <!-- Admin benefit card -->
+        <div class="card" style="border-color: rgba(16, 185, 129, 0.15); display: flex; flex-direction: column; justify-content: space-between; padding: 2.5rem 2rem; border-radius: var(--border-radius-md); text-align: center; align-items: center;">
+            <div style="display: flex; flex-direction: column; align-items: center;">
+                <div style="width: 50px; height: 50px; border-radius: 50%; background: rgba(16, 185, 129, 0.15); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                </div>
+                <h3 style="font-size: 1.3rem; margin-bottom: 1rem; color: var(--text-primary);">Pour l'Administration</h3>
+                <h4 style="color: var(--success); font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem;">"Gestion moderne et sans papier"</h4>
+                <p style="color: var(--text-secondary); font-size: 0.92rem; line-height: 1.6; margin-bottom: 2rem;">
+                    Suivez l'assiduité globale des classes en un coup d'œil. Le système génère automatiquement les fiches de vacations des enseignants et détecte les étudiants à risque de décrochage pour les accompagner avec bienveillance.
+                </p>
             </div>
-            <h3 style="margin-bottom: 0.75rem;">Contrôle de Vivacité</h3>
-            <p style="color: var(--text-secondary); font-size: 0.95rem;">
-                Capture d'un selfie rapide de vérification de présence pour éliminer les risques de fraude ou d'usurpation d'identité en classe.
-            </p>
-        </div>
-
-        <!-- Feature 4: Offline PWA -->
-        <div class="card" id="feat-offline">
-            <div style="width: 48px; height: 48px; border-radius: var(--border-radius-sm); background-color: rgba(245, 158, 11, 0.15); display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem;">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--warning)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M1 1t22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.5M5 12.5a10.94 10.94 0 0 1 5.83-2.84M8.5 16.5a5 5 0 0 1 7 0M12 20h.01"/>
-                </svg>
-            </div>
-            <h3 style="margin-bottom: 0.75rem;">Mode Hors-ligne</h3>
-            <p style="color: var(--text-secondary); font-size: 0.95rem;">
-                Réseau IUC instable ? Aucun souci. L'application Web fonctionne hors-ligne pour enregistrer votre scan et le synchroniser dès que vous captez du réseau.
-            </p>
+            <a href="{% url 'login' %}" class="btn btn-secondary btn-block" style="border-color: rgba(16, 185, 129, 0.3); color: var(--success);">Accéder à l'administration</a>
         </div>
     </div>
 </section>
+
+<!-- Warning/Regularisation Box (No tech jargon, pure rules) -->
+<section class="home-section animate-fade-in" style="max-width: 900px; margin: 0 auto 5rem auto;">
+    <div style="
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.07) 0%, rgba(245, 158, 11, 0.05) 100%);
+        border: 2px solid rgba(239, 68, 68, 0.3);
+        border-radius: var(--border-radius-lg);
+        padding: 2.5rem;
+        box-shadow: var(--shadow-sm);
+        display: flex;
+        gap: 1.5rem;
+        align-items: flex-start;
+        flex-wrap: wrap;
+    ">
+        <div style="
+            width: 50px; height: 50px; border-radius: var(--border-radius-sm);
+            background-color: rgba(239, 68, 68, 0.15); display: flex; align-items: center; justify-content: center;
+            color: var(--danger); flex-shrink: 0;
+        ">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="12"/>
+                <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+        </div>
+        <div style="flex: 1; min-width: 250px;">
+            <h3 style="color: var(--text-primary); margin-top: 0; margin-bottom: 0.75rem; font-size: 1.25rem;">⚠️ En cas d'oubli d'émargement</h3>
+            <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.6; margin-bottom: 1.25rem;">
+                Si un étudiant oublie d'émarger son arrivée ou son départ en classe, <strong>l'enseignant ne pourra pas le faire pour lui en direct</strong>. L'étudiant devra se présenter personnellement auprès de <strong>l'administration de l'IUC</strong> muni de ses justificatifs de présence.
+            </p>
+            <div style="
+                display: inline-flex; align-items: center; gap: 0.6rem;
+                background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25);
+                border-radius: 50px; padding: 0.5rem 1.25rem; font-size: 0.88rem; color: var(--danger); font-weight: 700;
+            ">
+                ⏳ Délai strict : Régularisation disponible uniquement dans les 48 heures
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Values Banner (Concrete advantages) -->
+<div class="stats-banner animate-fade-in" style="margin-top: 2rem;">
+    <div class="stat-item">
+        <div class="stat-icon">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+        </div>
+        <div class="stat-title">Présences sécurisées</div>
+        <div class="stat-desc">Chaque émargement est authentifié géographiquement sur le campus de l'IUC.</div>
+    </div>
+    
+    <div class="stat-item">
+        <div class="stat-icon" style="color: var(--secondary);">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+            </svg>
+        </div>
+        <div class="stat-title">Gain de temps</div>
+        <div class="stat-desc">Fini l'appel fastidieux en classe. Les cours commencent directement.</div>
+    </div>
+
+    <div class="stat-item">
+        <div class="stat-icon" style="color: var(--success);">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+            </svg>
+        </div>
+        <div class="stat-title">Écologique & Économique</div>
+        <div class="stat-desc">Zéro papier. Registres et justificatifs stockés de manière sécurisée et accessibles à vie.</div>
+    </div>
+</div>
 {% endblock %}

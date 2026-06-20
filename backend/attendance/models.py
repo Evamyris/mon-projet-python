@@ -127,6 +127,7 @@ class Cours(models.Model):
     nom = models.CharField(max_length=150)
     credits = models.IntegerField(blank=True, null=True)
     volume_horaire = models.IntegerField(blank=True, null=True)
+    niveau = models.CharField(max_length=20, blank=True, null=True)
 
     class Meta:
         managed = False

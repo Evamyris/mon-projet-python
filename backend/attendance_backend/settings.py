@@ -132,13 +132,37 @@ STATICFILES_DIRS = [
 
 LOGIN_URL = 'login'
 
-# CSRF & Session settings for development
+# Tell Django it's behind an HTTPS reverse proxy (ngrok/localtunnel)
+# ngrok sends the X-Forwarded-Proto header automatically
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# CSRF & Session settings – works for localhost AND ngrok tunnels
 CSRF_TRUSTED_ORIGINS = [
     'http://127.0.0.1:8000',
     'http://localhost:8000',
+    # Wildcard ngrok free domains
+    'https://*.ngrok-free.app',
+    'https://*.ngrok-free.dev',
+    'https://*.ngrok.io',
+    'https://*.loca.lt',
+    # Current active ngrok tunnel (explicit fallback)
+    'https://hillary-transrational-oversanguinely.ngrok-free.dev',
 ]
+
+# Dynamically add any specific host from ALLOWED_HOSTS (skip wildcards)
+for host in ALLOWED_HOSTS:
+    host_clean = host.strip()
+    if host_clean and not host_clean.startswith('*') and host_clean != '*':
+        CSRF_TRUSTED_ORIGINS.append(f"http://{host_clean}")
+        CSRF_TRUSTED_ORIGINS.append(f"http://{host_clean}:8000")
+        CSRF_TRUSTED_ORIGINS.append(f"https://{host_clean}")
+
+# Lax works correctly for same-origin requests via ngrok
+# (the proxy header makes Django treat the connection as HTTPS)
 CSRF_COOKIE_SAMESITE = 'Lax'
 SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SECURE = False   # Let Django decide based on SECURE_PROXY_SSL_HEADER
+SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_HTTPONLY = False
 
 # Media files (Uploaded profiles and selfies)
